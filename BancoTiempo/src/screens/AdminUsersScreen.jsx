@@ -10,195 +10,196 @@ import {
     FlatList,
     TextInput,
     Switch,
-    Image,
+    Modal,
 } from 'react-native';
+import { Lucide } from '@react-native-vector-icons/lucide';
+import AdminSidebar from '../../components/AdminSidebar.jsx';
+import { useApp } from '../../components/AppContext.jsx';
 
-const VisualSwitch = ({ initialValue = false, activeColor = '#0084FF' }) => {
-    const [enabled, setEnabled] = useState(initialValue);
-    return (
-        <Switch
-            value={enabled}
-            onValueChange={setEnabled}
-            trackColor={{ false: '#CBD5E1', true: activeColor }}
-            thumbColor="#FFFFFF"
-        />
-    );
-};
+export const AdminUsersScreen = ({ onNavigate }) => {
+    const app = useApp();
+    const users = app?.users || [];
+    const [searchQuery, setSearchQuery] = useState('');
+    const [activeFilter, setActiveFilter] = useState('todos');
+    const [confirmUser, setConfirmUser] = useState(null);
 
-const USERS_LIST = [
-    {
-        id: 'u-juan',
-        name: 'Juan Ramirez',
-        email: 'juan.ramirez@upq.edu.mx',
-        matricula: '122040112',
-        career: 'ITI • 6to Cuatrimestre',
-        role: 'Administrador',
-        isAdmin: true,
-        status: 'Activo',
-        isActive: true,
-        credits: '8.5',
-        avatar:'',
-    },
-    {
-        id: 'u-ramiro',
-        name: 'Ramiro Ramirez',
-        email: 'ramiro@ramirez.com',
-        matricula: '122045678',
-        career: 'Mecatrónica • 5to',
-        role: 'Usuario',
-        isAdmin: false,
-        status: 'Activo',
-        isActive: true,
-        credits: '11.0',
-        avatar:'',
-    },
-    {
-        id: 'u-valeria',
-        name: 'Glenda Barrera',
-        email: 'gBarrera@gmail.com',
-        matricula: '122048910',
-        career: 'Manufactura • 7mo',
-        role: 'Usuario',
-        isAdmin: false,
-        status: 'Activo',
-        isActive: true,
-        credits: '9.5',
-        avatar:'',
-    },
-    {
-        id: 'u-jason',
-        name: 'Jason Gomez',
-        email: 'jasong@gomez.com',
-        matricula: '122041234',
-        career: 'ITI • 4to Cuatrimestre',
-        role: 'Usuario',
-        isAdmin: false,
-        status: 'Inactivo',
-        isActive: false,
-        credits: '4.0',
-        avatar:'',
-    },
-];
+    const adminsCount = users.filter((u) => u.isAdmin).length;
+    const regularCount = users.filter((u) => !u.isAdmin).length;
+    const inactiveCount = users.filter((u) => !u.isActive).length;
 
-export const AdminUsersScreen = () => {
-    const renderUserCard = ({ item }) => (
-        <View style={[styles.userCard, !item.isActive && styles.userCardInactive]}>
-            {/* Top Info */}
-            <View style={styles.userTopRow}>
-                <Image source={{ uri: item.avatar }} style={styles.userAvatar} />
-                <View style={styles.userInfo}>
-                    <View style={styles.nameBadgeRow}>
-                        <Text style={styles.userName}>{item.name}</Text>
-                        <View
-                            style={[
-                                styles.roleBadge,
-                                item.isAdmin ? styles.roleBadgeAdmin : styles.roleBadgeUser,
-                            ]}
-                        >
-                            <Text
+    const query = searchQuery.trim().toLowerCase();
+    const filteredUsers = users.filter((u) => {
+        if (activeFilter === 'admins' && !u.isAdmin) return false;
+        if (activeFilter === 'usuarios' && u.isAdmin) return false;
+        if (activeFilter === 'bajas' && u.isActive) return false;
+        if (!query) return true;
+        return (
+            u.name.toLowerCase().includes(query) ||
+            u.email.toLowerCase().includes(query) ||
+            (u.matricula || '').toLowerCase().includes(query)
+        );
+    });
+
+    const handleOpenDetail = (userId) => {
+        if (app?.setSelectedAdminUserId) {
+            app.setSelectedAdminUserId(userId);
+        }
+        if (onNavigate) {
+            onNavigate('adminUserDetail');
+        }
+    };
+
+    const handleRequestOnBehalf = (user) => {
+        if (!user.isActive) return;
+        if (app?.setActingOnBehalfOfUserId) {
+            app.setActingOnBehalfOfUserId(user.id);
+        }
+        if (onNavigate) {
+            onNavigate('explore');
+        }
+    };
+
+    const confirmDeactivate = () => {
+        if (confirmUser && app?.adminDeactivateUser) {
+            app.adminDeactivateUser(confirmUser.id);
+        }
+        setConfirmUser(null);
+    };
+
+    const renderUserCard = ({ item }) => {
+        const initials = item.name
+            .split(' ')
+            .slice(0, 2)
+            .map((w) => w[0])
+            .join('')
+            .toUpperCase();
+
+        return (
+            <View style={[styles.userCard, !item.isActive && styles.userCardInactive]}>
+                {/* Top Info */}
+                <View style={styles.userTopRow}>
+                    <View style={styles.avatarCircle}>
+                        <Text style={styles.avatarInitials}>{initials}</Text>
+                    </View>
+                    <View style={styles.userInfo}>
+                        <View style={styles.nameBadgeRow}>
+                            <Text style={styles.userName} numberOfLines={1}>{item.name}</Text>
+                            <View
                                 style={[
-                                    styles.roleBadgeText,
-                                    item.isAdmin ? styles.roleTextAdmin : styles.roleTextUser,
+                                    styles.roleBadge,
+                                    item.isAdmin ? styles.roleBadgeAdmin : styles.roleBadgeUser,
                                 ]}
                             >
-                                {item.role}
+                                <Text
+                                    style={[
+                                        styles.roleBadgeText,
+                                        item.isAdmin ? styles.roleTextAdmin : styles.roleTextUser,
+                                    ]}
+                                >
+                                    {item.role}
+                                </Text>
+                            </View>
+                        </View>
+                        <Text style={styles.userEmail}>{item.email}</Text>
+                        <Text style={styles.userMeta}>
+                            Mat. {item.matricula} • {item.career} • {item.credits} cr
+                        </Text>
+                    </View>
+                </View>
+
+                {/* Switches Row: Admin Role & Account Status */}
+                <View style={styles.controlsBox}>
+                    <View style={styles.switchControlRow}>
+                        <View style={{ flex: 1 }}>
+                            <Text style={styles.controlLabel}>Permisos de Administrador</Text>
+                            <Text style={styles.controlSub}>
+                                Puede gestionar usuarios, categorías y reportes
                             </Text>
                         </View>
+                        <Switch
+                            value={item.isAdmin}
+                            onValueChange={() => app?.adminToggleUserRole && app.adminToggleUserRole(item.id)}
+                            trackColor={{ false: '#CBD5E1', true: '#4F46E5' }}
+                            thumbColor="#FFFFFF"
+                        />
                     </View>
-                    <Text style={styles.userEmail}>{item.email}</Text>
-                    <Text style={styles.userMeta}>
-                        Mat. {item.matricula} • {item.career} • {item.credits} cr
-                    </Text>
-                </View>
-            </View>
 
-            {/* Switches Row: Admin Role & Account Status */}
-            <View style={styles.controlsBox}>
-                <View style={styles.switchControlRow}>
-                    <View style={{ flex: 1 }}>
-                        <Text style={styles.controlLabel}>Permisos de Administrador</Text>
-                        <Text style={styles.controlSub}>
-                            Puede gestionar usuarios, categorías y reportes
-                        </Text>
+                    <View style={styles.divider} />
+
+                    <View style={styles.switchControlRow}>
+                        <View style={{ flex: 1 }}>
+                            <Text style={styles.controlLabel}>
+                                Cuenta {item.isActive ? 'Activa' : 'Inactiva'}
+                            </Text>
+                            <Text style={styles.controlSub}>
+                                Habilitar o suspender acceso al sistema
+                            </Text>
+                        </View>
+                        <Switch
+                            value={item.isActive}
+                            onValueChange={() => app?.adminToggleUserActive && app.adminToggleUserActive(item.id)}
+                            trackColor={{ false: '#CBD5E1', true: '#22C55E' }}
+                            thumbColor="#FFFFFF"
+                        />
                     </View>
-                    <VisualSwitch initialValue={item.isAdmin} activeColor="#4F46E5" />
                 </View>
 
-                <View style={styles.divider} />
-
-                <View style={styles.switchControlRow}>
-                    <View style={{ flex: 1 }}>
-                        <Text style={styles.controlLabel}>Cuenta Activa ({item.status})</Text>
-                        <Text style={styles.controlSub}>
-                            Habilitar o suspender acceso al sistema
-                        </Text>
-                    </View>
-                    <VisualSwitch initialValue={item.isActive} activeColor="#22C55E" />
-                </View>
-            </View>
-
-            {/* Admin Action Buttons */}
-            <View style={styles.actionsRow}>
-                <Pressable
-                    style={[
-                        styles.actionChipBtn,
-                        item.isAdmin ? styles.btnDemote : styles.btnPromote,
-                    ]}
-                >
-                    <Text
+                {/* Admin Action Buttons */}
+                <View style={styles.actionsRow}>
+                    <Pressable
                         style={[
-                            styles.actionChipText,
-                            item.isAdmin ? styles.textDemote : styles.textPromote,
+                            styles.actionChipBtn,
+                            item.isAdmin ? styles.btnDemote : styles.btnPromote,
                         ]}
+                        onPress={() => app?.adminToggleUserRole && app.adminToggleUserRole(item.id)}
                     >
-                        {item.isAdmin ? 'Quitar Admin' : 'Hacer Admin'}
-                    </Text>
-                </Pressable>
+                        <Text
+                            style={[
+                                styles.actionChipText,
+                                item.isAdmin ? styles.textDemote : styles.textPromote,
+                            ]}
+                        >
+                            {item.isAdmin ? 'Quitar Admin' : 'Hacer Admin'}
+                        </Text>
+                    </Pressable>
 
-                <Pressable style={[styles.actionChipBtn, styles.btnEdit]}>
-                    <Text style={styles.textEdit}>Editar</Text>
-                </Pressable>
+                    <Pressable
+                        style={[styles.actionChipBtn, styles.btnEdit]}
+                        onPress={() => handleOpenDetail(item.id)}
+                    >
+                        <Text style={styles.textEdit}>Editar</Text>
+                    </Pressable>
 
-                <Pressable style={[styles.actionChipBtn, styles.btnDelete]}>
-                    <Text style={styles.textDelete}>Eliminar</Text>
-                </Pressable>
+                    <Pressable
+                        style={[styles.actionChipBtn, styles.btnDelete]}
+                        onPress={() => setConfirmUser(item)}
+                    >
+                        <Text style={styles.textDelete}>
+                            {item.isActive ? 'Dar baja' : 'Inactivo'}
+                        </Text>
+                    </Pressable>
+                </View>
+
+                {/* RF-79: Solicitar servicio en nombre del usuario */}
+                {item.isActive ? (
+                    <Pressable
+                        style={styles.behalfBtn}
+                        onPress={() => handleRequestOnBehalf(item)}
+                    >
+                        <Text style={styles.behalfBtnText}>
+                            Solicitar servicio en nombre de {item.name.split(' ')[0]} →
+                        </Text>
+                    </Pressable>
+                ) : null}
             </View>
-        </View>
-    );
+        );
+    };
 
     return (
         <SafeAreaView style={styles.container}>
             <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
             <View style={styles.mainLayout}>
-                {/* Sidebar */}
-                <View style={styles.sidebar}>
-                    <View style={styles.sideItem}>
-                        <Text style={styles.sideIcon}>📊</Text>
-                        <Text style={styles.sideLabel}>Dashboard</Text>
-                    </View>
-
-                    <View style={[styles.sideItem, styles.sideItemActive]}>
-                        <Text style={styles.sideIcon}>👥</Text>
-                        <Text style={[styles.sideLabel, styles.sideLabelActive]}>
-                            Gestión{'\n'}Usuarios
-                        </Text>
-                    </View>
-
-                    <View style={styles.sideItem}>
-                        <Text style={styles.sideIcon}>⚙️</Text>
-                        <Text style={styles.sideLabel}>GesServ</Text>
-                    </View>
-
-                    <View style={styles.sideItem}>
-                        <Text style={styles.sideIcon}>🏷️</Text>
-                        <Text style={styles.sideLabel}>Categorías</Text>
-                    </View>
-
-                    <View style={styles.sideItem}>
-                        <Text style={styles.sideIcon}>📋</Text>
-                        <Text style={styles.sideLabel}>Reportes</Text>
-                    </View>
-                </View>
+                <AdminSidebar activeScreen="adminUsers" onNavigate={onNavigate} />
 
                 {/* Main Content */}
                 <ScrollView
@@ -211,10 +212,10 @@ export const AdminUsersScreen = () => {
                         <View style={{ flex: 1 }}>
                             <Text style={styles.headerTitle}>Administración de Usuarios</Text>
                             <Text style={styles.headerSubtitle}>
-                                Gestiona cuentas, asigna administradores y elimina usuarios
+                                Gestiona cuentas, asigna roles y solicita servicios
                             </Text>
                         </View>
-                        <Pressable style={styles.addBtn}>
+                        <Pressable style={styles.addBtn} onPress={() => handleOpenDetail('NEW')}>
                             <Text style={styles.addBtnText}>+ Nuevo</Text>
                         </Pressable>
                     </View>
@@ -222,61 +223,106 @@ export const AdminUsersScreen = () => {
                     {/* Mini Stats */}
                     <View style={styles.statsRow}>
                         <View style={styles.statBox}>
-                            <Text style={styles.statNum}>4</Text>
+                            <Text style={styles.statNum}>{users.length}</Text>
                             <Text style={styles.statLabel}>Totales</Text>
                         </View>
                         <View style={styles.statBox}>
-                            <Text style={[styles.statNum, { color: '#4F46E5' }]}>1</Text>
+                            <Text style={[styles.statNum, { color: '#4F46E5' }]}>{adminsCount}</Text>
                             <Text style={styles.statLabel}>Admins</Text>
                         </View>
                         <View style={styles.statBox}>
-                            <Text style={[styles.statNum, { color: '#10B981' }]}>3</Text>
+                            <Text style={[styles.statNum, { color: '#10B981' }]}>
+                                {users.length - inactiveCount}
+                            </Text>
                             <Text style={styles.statLabel}>Activos</Text>
                         </View>
                         <View style={styles.statBox}>
-                            <Text style={[styles.statNum, { color: '#EF4444' }]}>1</Text>
+                            <Text style={[styles.statNum, { color: '#EF4444' }]}>{inactiveCount}</Text>
                             <Text style={styles.statLabel}>Inactivos</Text>
                         </View>
                     </View>
 
-                    {/* Search Input */}
+                    {/* Search Input (RF-76) */}
                     <View style={styles.searchBar}>
-                        <Text style={styles.searchIcon}>🔍</Text>
+                        <Lucide name="search" size={15} color="#94A3B8" style={{ marginRight: 6 }} />
                         <TextInput
                             style={styles.searchInput}
                             placeholder="Buscar por nombre, matrícula o correo..."
                             placeholderTextColor="#94A3B8"
+                            value={searchQuery}
+                            onChangeText={setSearchQuery}
                         />
                     </View>
 
-                    {/* Filter Pills */}
+                    {/* Filter Pills (RF-77) */}
                     <View style={styles.filtersRow}>
-                        <View style={[styles.filterPill, styles.filterPillActive]}>
-                            <Text style={[styles.filterPillText, styles.filterPillTextActive]}>
-                                Todos (4)
-                            </Text>
-                        </View>
-                        <View style={styles.filterPill}>
-                            <Text style={styles.filterPillText}>Admins (1)</Text>
-                        </View>
-                        <View style={styles.filterPill}>
-                            <Text style={styles.filterPillText}>Usuarios (3)</Text>
-                        </View>
-                        <View style={styles.filterPill}>
-                            <Text style={styles.filterPillText}>Bajas (1)</Text>
-                        </View>
+                        {[
+                            { id: 'todos', label: `Todos (${users.length})` },
+                            { id: 'admins', label: `Admins (${adminsCount})` },
+                            { id: 'usuarios', label: `Usuarios (${regularCount})` },
+                            { id: 'bajas', label: `Bajas (${inactiveCount})` },
+                        ].map((tab) => {
+                            const active = activeFilter === tab.id;
+                            return (
+                                <Pressable
+                                    key={tab.id}
+                                    style={[styles.filterPill, active && styles.filterPillActive]}
+                                    onPress={() => setActiveFilter(tab.id)}
+                                >
+                                    <Text
+                                        style={[
+                                            styles.filterPillText,
+                                            active && styles.filterPillTextActive,
+                                        ]}
+                                    >
+                                        {tab.label}
+                                    </Text>
+                                </Pressable>
+                            );
+                        })}
                     </View>
 
                     {/* Users List */}
-                    <FlatList
-                        data={USERS_LIST}
-                        keyExtractor={(item) => item.id}
-                        renderItem={renderUserCard}
-                        scrollEnabled={false}
-                        ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
-                    />
+                    {filteredUsers.length === 0 ? (
+                        <View style={styles.emptyBox}>
+                            <Text style={styles.emptyText}>No se encontraron usuarios con este filtro.</Text>
+                        </View>
+                    ) : (
+                        <FlatList
+                            data={filteredUsers}
+                            keyExtractor={(item) => item.id}
+                            renderItem={renderUserCard}
+                            scrollEnabled={false}
+                            ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+                        />
+                    )}
                 </ScrollView>
             </View>
+
+            {/* Confirm Logical Delete Modal (R13) */}
+            <Modal
+                visible={Boolean(confirmUser)}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setConfirmUser(null)}
+            >
+                <View style={styles.modalBackdrop}>
+                    <View style={styles.modalCard}>
+                        <Text style={styles.modalTitle}>Confirmar baja lógica</Text>
+                        <Text style={styles.modalText}>
+                            ¿Deseas marcar como inactivo a "{confirmUser?.name}"? Sus datos e historial de transacciones se conservarán.
+                        </Text>
+                        <View style={styles.modalBtns}>
+                            <Pressable style={styles.modalCancelBtn} onPress={() => setConfirmUser(null)}>
+                                <Text style={styles.modalCancelText}>Cancelar</Text>
+                            </Pressable>
+                            <Pressable style={styles.modalConfirmBtn} onPress={confirmDeactivate}>
+                                <Text style={styles.modalConfirmText}>Confirmar Baja</Text>
+                            </Pressable>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
         </SafeAreaView>
     );
 };
@@ -289,37 +335,6 @@ const styles = StyleSheet.create({
     mainLayout: {
         flex: 1,
         flexDirection: 'row',
-    },
-    sidebar: {
-        width: 65,
-        backgroundColor: '#F8FAFC',
-        borderRightWidth: 1,
-        borderRightColor: '#E2E8F0',
-        paddingVertical: 16,
-        alignItems: 'center',
-        gap: 16,
-    },
-    sideItem: {
-        alignItems: 'center',
-        paddingVertical: 6,
-        width: '100%',
-    },
-    sideItemActive: {
-        borderLeftWidth: 3,
-        borderLeftColor: '#0084FF',
-    },
-    sideIcon: {
-        fontSize: 18,
-        marginBottom: 2,
-    },
-    sideLabel: {
-        fontSize: 8,
-        color: '#64748B',
-        textAlign: 'center',
-    },
-    sideLabelActive: {
-        color: '#0084FF',
-        fontWeight: '700',
     },
     contentScroll: {
         flex: 1,
@@ -433,16 +448,27 @@ const styles = StyleSheet.create({
     userCardInactive: {
         backgroundColor: '#F8FAFC',
         borderColor: '#CBD5E1',
+        opacity: 0.85,
     },
     userTopRow: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 10,
     },
-    userAvatar: {
-        width: 46,
-        height: 46,
-        borderRadius: 23,
+    avatarCircle: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        backgroundColor: '#EFF6FF',
+        borderWidth: 1,
+        borderColor: '#BFDBFE',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    avatarInitials: {
+        fontSize: 14,
+        fontWeight: '800',
+        color: '#1D4ED8',
     },
     userInfo: {
         flex: 1,
@@ -569,6 +595,84 @@ const styles = StyleSheet.create({
     actionChipText: {
         fontSize: 10,
         fontWeight: '700',
+    },
+    behalfBtn: {
+        backgroundColor: '#F0FDF4',
+        borderWidth: 1,
+        borderColor: '#BBF7D0',
+        borderRadius: 10,
+        paddingVertical: 8,
+        alignItems: 'center',
+    },
+    behalfBtnText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#15803D',
+    },
+    emptyBox: {
+        backgroundColor: '#FFFFFF',
+        padding: 20,
+        borderRadius: 12,
+        alignItems: 'center',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+    },
+    emptyText: {
+        fontSize: 12,
+        color: '#64748B',
+    },
+    modalBackdrop: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 24,
+    },
+    modalCard: {
+        backgroundColor: '#FFFFFF',
+        borderRadius: 18,
+        padding: 20,
+        width: '100%',
+        gap: 12,
+    },
+    modalTitle: {
+        fontSize: 16,
+        fontWeight: '800',
+        color: '#0F172A',
+    },
+    modalText: {
+        fontSize: 12,
+        color: '#475569',
+        lineHeight: 18,
+    },
+    modalBtns: {
+        flexDirection: 'row',
+        gap: 8,
+        marginTop: 4,
+    },
+    modalCancelBtn: {
+        flex: 1,
+        backgroundColor: '#F1F5F9',
+        paddingVertical: 10,
+        borderRadius: 12,
+        alignItems: 'center',
+    },
+    modalCancelText: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#475569',
+    },
+    modalConfirmBtn: {
+        flex: 1,
+        backgroundColor: '#EF4444',
+        paddingVertical: 10,
+        borderRadius: 12,
+        alignItems: 'center',
+    },
+    modalConfirmText: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#FFFFFF',
     },
 });
 

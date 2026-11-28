@@ -11,69 +11,96 @@ import {
     Alert,
     Platform,
 } from 'react-native';
+import { Lucide } from '@react-native-vector-icons/lucide';
 import { colors } from '../styles/theme.js';
+import { useApp } from '../../components/AppContext.jsx';
+
+const DURATION_OPTIONS = [
+    { id: 'd-0.5', label: '30 min', hours: 0.5 },
+    { id: 'd-1', label: '1 hora', hours: 1.0 },
+    { id: 'd-1.5', label: '1.5 horas', hours: 1.5 },
+    { id: 'd-2', label: '2 horas', hours: 2.0 },
+    { id: 'd-3', label: '3 horas', hours: 3.0 },
+];
 
 export const PublishServiceScreen = ({
                                          onAddService,
+                                         onNavigate,
                                          onBack,
                                      }) => {
+    const app = useApp();
+    const activeCategories = (app?.categories || []).filter((c) => c.isActive);
+
     const [title, setTitle] = useState('');
-    const [category, setCategory] = useState('');
+    const [category, setCategory] = useState(activeCategories[0]?.name || 'Programación');
     const [description, setDescription] = useState('');
-    const [duration, setDuration] = useState('');
+    const [selectedDuration, setSelectedDuration] = useState(DURATION_OPTIONS[1]);
     const [availability, setAvailability] = useState('');
     const [errorMsg, setErrorMsg] = useState('');
     const [successMsg, setSuccessMsg] = useState('');
 
+    // RF-21 / Regla R1: Equivalencia automática 1 hora = 1 crédito
+    const calculatedCredits = selectedDuration.hours;
+
     const handlePublish = () => {
-        if (!title.trim() || !category.trim() || !description.trim() || !duration.trim() || !availability.trim()) {
+        if (!title.trim() || !category || !description.trim() || !availability.trim()) {
             const err = 'Todos los campos son obligatorios para publicar un servicio.';
             setErrorMsg(err);
+            setSuccessMsg('');
             if (Platform.OS !== 'web') Alert.alert('Campos incompletos', err);
             return;
         }
 
-        const newService = {
-            id: `s-${Date.now()}`,
+        const payload = {
             title: title.trim(),
-            category: category.trim(),
+            category,
             description: description.trim(),
-            durationLabel: duration.trim(),
-            durationHours: 1,
+            durationLabel: selectedDuration.label,
+            durationHours: selectedDuration.hours,
             availability: availability.trim(),
-            solicitudesCount: 0,
-            userName: 'Max',
-            rating: 5.0,
-            iconType: 'code',
-            isActive: true,
-            isFeatured: false,
         };
 
+        let created = payload;
+        if (app?.addService) {
+            created = app.addService(payload);
+        }
         if (onAddService) {
-            onAddService(newService);
+            onAddService(created);
         }
 
         setErrorMsg('');
-        setSuccessMsg('¡Servicio publicado con éxito!');
+        setSuccessMsg(
+            `¡Servicio publicado! Equivalencia asignada: ${calculatedCredits} crédito${calculatedCredits !== 1 ? 's' : ''}.`
+        );
+        setTitle('');
+        setDescription('');
+        setAvailability('');
     };
 
     return (
         <SafeAreaView style={styles.container}>
             <StatusBar barStyle="dark-content" />
             <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-                <View style={styles.headerRow}>
-                    <TouchableOpacity onPress={onBack} disabled={!onBack}>
-                        <Text style={styles.backChevron}>‹</Text>
-                    </TouchableOpacity>
+                <TouchableOpacity style={styles.headerRow} activeOpacity={0.7} onPress={() => onBack && onBack()}>
+                    <Lucide name="chevron-left" size={24} color="#1E293B" />
                     <Text style={styles.headerTitle}>Publicar Servicio</Text>
-                </View>
+                </TouchableOpacity>
 
                 {errorMsg ? <Text style={styles.errorBanner}>{errorMsg}</Text> : null}
-                {successMsg ? <Text style={styles.successBanner}>{successMsg}</Text> : null}
+                {successMsg ? (
+                    <View>
+                        <Text style={styles.successBanner}>{successMsg}</Text>
+                        {onNavigate ? (
+                            <TouchableOpacity style={styles.exploreLinkBtn} onPress={() => onNavigate('explore')}>
+                                <Text style={styles.exploreLinkText}>Ver en Explorar →</Text>
+                            </TouchableOpacity>
+                        ) : null}
+                    </View>
+                ) : null}
 
                 <View style={styles.form}>
                     <View style={styles.fieldGroup}>
-                        <Text style={styles.fieldLabel}>Titulo del Servicio</Text>
+                        <Text style={styles.fieldLabel}>Título del Servicio *</Text>
                         <TextInput
                             style={styles.input}
                             placeholder="Ej. Asesoría en Programación Python"
@@ -83,19 +110,33 @@ export const PublishServiceScreen = ({
                         />
                     </View>
 
+                    {/* RF-20: Selector de Categoría */}
                     <View style={styles.fieldGroup}>
-                        <Text style={styles.fieldLabel}>Categoría</Text>
-                        <TextInput
-                            style={styles.input}
-                            placeholder="Ej. Tecnología / Matemáticas"
-                            placeholderTextColor="#9CA3AF"
-                            value={category}
-                            onChangeText={setCategory}
-                        />
+                        <Text style={styles.fieldLabel}>Categoría *</Text>
+                        <View style={styles.chipsWrap}>
+                            {activeCategories.map((cat) => {
+                                const selected = category === cat.name;
+                                return (
+                                    <TouchableOpacity
+                                        key={cat.id}
+                                        style={[
+                                            styles.chipBtn,
+                                            selected && { backgroundColor: '#0084FF', borderColor: '#0084FF' },
+                                        ]}
+                                        onPress={() => setCategory(cat.name)}
+                                        activeOpacity={0.8}
+                                    >
+                                        <Text style={[styles.chipText, selected && styles.chipTextActive]}>
+                                            {cat.name}
+                                        </Text>
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </View>
                     </View>
 
                     <View style={styles.fieldGroup}>
-                        <Text style={styles.fieldLabel}>Descripción</Text>
+                        <Text style={styles.fieldLabel}>Descripción *</Text>
                         <TextInput
                             style={[styles.input, styles.textArea]}
                             placeholder="Describe detalladamente los temas y habilidades..."
@@ -108,22 +149,43 @@ export const PublishServiceScreen = ({
                         />
                     </View>
 
+                    {/* RF-21: Duración + Cálculo automático de créditos */}
                     <View style={styles.fieldGroup}>
-                        <Text style={styles.fieldLabel}>Duración</Text>
-                        <TextInput
-                            style={styles.input}
-                            placeholder="Ej. 1 hora / 50 min"
-                            placeholderTextColor="#9CA3AF"
-                            value={duration}
-                            onChangeText={setDuration}
-                        />
+                        <View style={styles.durationHeader}>
+                            <Text style={styles.fieldLabel}>Duración *</Text>
+                            <View style={styles.creditCalcBadge}>
+                                <Text style={styles.creditCalcText}>
+                                    Equivale a {calculatedCredits} crédito{calculatedCredits !== 1 ? 's' : ''}
+                                </Text>
+                            </View>
+                        </View>
+                        <View style={styles.chipsWrap}>
+                            {DURATION_OPTIONS.map((opt) => {
+                                const selected = selectedDuration.id === opt.id;
+                                return (
+                                    <TouchableOpacity
+                                        key={opt.id}
+                                        style={[
+                                            styles.chipBtn,
+                                            selected && { backgroundColor: '#0F172A', borderColor: '#0F172A' },
+                                        ]}
+                                        onPress={() => setSelectedDuration(opt)}
+                                        activeOpacity={0.8}
+                                    >
+                                        <Text style={[styles.chipText, selected && styles.chipTextActive]}>
+                                            {opt.label}
+                                        </Text>
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </View>
                     </View>
 
                     <View style={styles.fieldGroup}>
-                        <Text style={styles.fieldLabel}>Disponibilidad</Text>
+                        <Text style={styles.fieldLabel}>Disponibilidad *</Text>
                         <TextInput
                             style={styles.input}
-                            placeholder="disponibilidad"
+                            placeholder="Ej. Lunes a Jueves 14:00 - 18:00"
                             placeholderTextColor="#9CA3AF"
                             value={availability}
                             onChangeText={setAvailability}
@@ -152,14 +214,8 @@ const styles = StyleSheet.create({
     headerRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginBottom: 28,
-    },
-    backChevron: {
-        fontSize: 32,
-        color: '#1E293B',
-        marginRight: 10,
-        fontWeight: '300',
-        marginTop: -4,
+        gap: 6,
+        marginBottom: 22,
     },
     headerTitle: {
         fontSize: 20,
@@ -171,17 +227,18 @@ const styles = StyleSheet.create({
         color: '#DC2626',
         padding: 10,
         borderRadius: 12,
-        fontSize: 13,
-        marginBottom: 16,
+        fontSize: 12,
+        marginBottom: 14,
         textAlign: 'center',
+        fontWeight: '600',
     },
     successBanner: {
         backgroundColor: '#DCFCE7',
         color: '#16A34A',
         padding: 10,
         borderRadius: 12,
-        fontSize: 13,
-        marginBottom: 16,
+        fontSize: 12,
+        marginBottom: 10,
         textAlign: 'center',
         fontWeight: '600',
     },
@@ -189,7 +246,7 @@ const styles = StyleSheet.create({
         gap: 16,
     },
     fieldGroup: {
-        gap: 6,
+        gap: 8,
     },
     fieldLabel: {
         fontSize: 13,
@@ -206,9 +263,49 @@ const styles = StyleSheet.create({
         color: '#1E293B',
     },
     textArea: {
-        height: 72,
+        height: 76,
         paddingTop: 12,
         borderRadius: 18,
+    },
+    chipsWrap: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 8,
+    },
+    chipBtn: {
+        paddingHorizontal: 12,
+        paddingVertical: 7,
+        borderRadius: 14,
+        backgroundColor: '#F1F5F9',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+    },
+    chipText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#475569',
+    },
+    chipTextActive: {
+        color: '#FFFFFF',
+        fontWeight: '700',
+    },
+    durationHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    creditCalcBadge: {
+        backgroundColor: '#ECFDF5',
+        borderWidth: 1,
+        borderColor: '#A7F3D0',
+        paddingHorizontal: 10,
+        paddingVertical: 3,
+        borderRadius: 10,
+    },
+    creditCalcText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#047857',
     },
     submitBtn: {
         backgroundColor: colors.primary,
@@ -216,7 +313,7 @@ const styles = StyleSheet.create({
         height: 50,
         alignItems: 'center',
         justifyContent: 'center',
-        marginTop: 18,
+        marginTop: 14,
         shadowColor: '#0084FF',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.25,
@@ -227,6 +324,15 @@ const styles = StyleSheet.create({
         color: '#FFFFFF',
         fontSize: 15,
         fontWeight: '600',
+    },
+    exploreLinkBtn: {
+        alignItems: 'center',
+        marginBottom: 14,
+    },
+    exploreLinkText: {
+        color: colors.primary,
+        fontSize: 13,
+        fontWeight: '700',
     },
 });
 

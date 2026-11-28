@@ -8,22 +8,56 @@ import {
     StatusBar,
     ScrollView,
 } from 'react-native';
+import { Lucide } from '@react-native-vector-icons/lucide';
 import { colors } from '../styles/theme.js';
+import { useApp } from '../../components/AppContext.jsx';
 
 export const RequestsScreen = ({ onNavigate, onBack }) => {
+    const app = useApp();
     const [activeTab, setActiveTab] = useState('enviadas');
+
+    const currentUserId = app?.currentUser?.id || 'u-max';
+    const allRequests = app?.requests || [];
+
+    const sentRequests = allRequests.filter((r) => r.requesterId === currentUserId);
+    const receivedRequests = allRequests.filter((r) => r.providerId === currentUserId);
+
+    const visibleRequests = activeTab === 'enviadas' ? sentRequests : receivedRequests;
+
+    const getStatusMeta = (status) => {
+        if (status === 'Aceptada') {
+            return { label: 'Aceptada', icon: 'check-circle-2', color: '#16A34A', style: styles.statusAccepted };
+        }
+        if (status === 'Completada') {
+            return { label: 'Completada', icon: 'award', color: '#16A34A', style: styles.statusAccepted };
+        }
+        if (status === 'Rechazada') {
+            return { label: 'Rechazada', icon: 'x-circle', color: '#DC2626', style: styles.statusRejected };
+        }
+        if (status === 'Cancelada') {
+            return { label: 'Cancelada', icon: 'x-circle', color: '#64748B', style: styles.statusCanceled };
+        }
+        return { label: 'En espera', icon: 'clock', color: '#D97706', style: styles.statusWaiting };
+    };
+
+    const openRequestDetail = (requestId) => {
+        if (app?.setSelectedRequestId) {
+            app.setSelectedRequestId(requestId);
+        }
+        if (onNavigate) {
+            onNavigate('requestDetail');
+        }
+    };
 
     return (
         <SafeAreaView style={styles.container}>
             <StatusBar barStyle="dark-content" />
             <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
                 {/* Header */}
-                <View style={styles.headerRow}>
-                    <TouchableOpacity onPress={onBack} disabled={!onBack}>
-                        <Text style={styles.backChevron}>‹</Text>
-                    </TouchableOpacity>
+                <TouchableOpacity style={styles.headerRow} activeOpacity={0.7} onPress={() => onBack && onBack()}>
+                    <Lucide name="chevron-left" size={24} color="#1E293B" />
                     <Text style={styles.headerTitle}>Mis solicitudes</Text>
-                </View>
+                </TouchableOpacity>
 
                 <View style={styles.tabsRow}>
                     <TouchableOpacity
@@ -31,7 +65,7 @@ export const RequestsScreen = ({ onNavigate, onBack }) => {
                         onPress={() => setActiveTab('enviadas')}
                     >
                         <Text style={[styles.tabText, activeTab === 'enviadas' ? styles.tabTextActive : styles.tabTextInactive]}>
-                            Enviadas
+                            Enviadas ({sentRequests.length})
                         </Text>
                     </TouchableOpacity>
 
@@ -40,70 +74,59 @@ export const RequestsScreen = ({ onNavigate, onBack }) => {
                         onPress={() => setActiveTab('recibidas')}
                     >
                         <Text style={[styles.tabText, activeTab === 'recibidas' ? styles.tabTextActive : styles.tabTextInactive]}>
-                            Recibidas
+                            Recibidas ({receivedRequests.length})
                         </Text>
                     </TouchableOpacity>
                 </View>
 
-                <Text style={styles.sectionHeading}>Servicios destacados</Text>
-                <View style={styles.gridRow}>
-                    <TouchableOpacity style={styles.cardItem} onPress={() => onNavigate && onNavigate('requestDetail')}>
-                        <View style={[styles.illustrationBox, { backgroundColor: '#E0F2FE' }]}>
-                            <Text style={{ fontSize: 28 }}>📱</Text>
-                        </View>
-                        <Text style={styles.serviceName}>Matemáticas</Text>
-                        <Text style={[styles.statusLabel, styles.statusWaiting]}>En espera</Text>
-                        <Text style={styles.statusEmoji}>⏳</Text>
-                    </TouchableOpacity>
+                <Text style={styles.sectionHeading}>
+                    {activeTab === 'enviadas' ? 'Solicitudes que has enviado' : 'Solicitudes recibidas en tus servicios'}
+                </Text>
 
-                    <View style={styles.cardItem}>
-                        <View style={[styles.illustrationBox, { backgroundColor: '#0F172A' }]}>
-                            <Text style={{ color: '#FFF', fontWeight: 'bold' }}>&lt;/&gt;</Text>
-                        </View>
-                        <Text style={styles.serviceName}>Programación</Text>
-                        <Text style={[styles.statusLabel, styles.statusRejected]}>Rechazada</Text>
-                        <Text style={styles.statusEmoji}>☹️</Text>
+                {visibleRequests.length === 0 ? (
+                    <View style={styles.emptyBox}>
+                        <Text style={styles.emptyText}>
+                            {activeTab === 'enviadas'
+                                ? 'Aún no has enviado solicitudes de servicio.'
+                                : 'No tienes solicitudes recibidas en este momento.'}
+                        </Text>
                     </View>
-
-                    <View style={styles.cardItem}>
-                        <View style={[styles.illustrationBox, { backgroundColor: '#FEF2F2' }]}>
-                            <Text style={{ fontSize: 28 }}>⚙️</Text>
-                        </View>
-                        <Text style={styles.serviceName}>Mécanica CLS</Text>
-                        <Text style={[styles.statusLabel, styles.statusAccepted]}>Aceptada</Text>
-                        <Text style={styles.statusEmoji}>✅</Text>
+                ) : (
+                    <View style={styles.gridWrap}>
+                        {visibleRequests.map((req) => {
+                            const meta = getStatusMeta(req.status);
+                            const counterpart =
+                                activeTab === 'enviadas' ? req.providerName : req.requesterName;
+                            return (
+                                <TouchableOpacity
+                                    key={req.id}
+                                    style={styles.cardItem}
+                                    activeOpacity={0.75}
+                                    onPress={() => openRequestDetail(req.id)}
+                                >
+                                    <View style={[styles.illustrationBox, { backgroundColor: req.bgColor || '#E0F2FE' }]}>
+                                        <Lucide
+                                            name={req.iconName || 'book-open'}
+                                            size={28}
+                                            color={req.iconColor || (req.bgColor === '#0F172A' ? '#38BDF8' : '#0284C7')}
+                                        />
+                                    </View>
+                                    <Text style={styles.serviceName} numberOfLines={1}>
+                                        {req.serviceTitle}
+                                    </Text>
+                                    <Text style={styles.counterpartText} numberOfLines={1}>
+                                        {activeTab === 'enviadas' ? 'Con: ' : 'De: '}
+                                        {counterpart}
+                                    </Text>
+                                    <Text style={[styles.statusLabel, meta.style]}>{meta.label}</Text>
+                                    <View style={styles.statusIconWrap}>
+                                        <Lucide name={meta.icon} size={15} color={meta.color} />
+                                    </View>
+                                </TouchableOpacity>
+                            );
+                        })}
                     </View>
-                </View>
-
-                <Text style={[styles.sectionHeading, { marginTop: 24 }]}>Servicios disponibles</Text>
-                <View style={styles.gridRow}>
-                    <View style={styles.cardItem}>
-                        <View style={[styles.illustrationBox, { backgroundColor: '#FEF3C7' }]}>
-                            <Text style={{ fontSize: 28 }}>👨‍🍳</Text>
-                        </View>
-                        <Text style={[styles.statusLabel, styles.statusAccepted, { marginTop: 4 }]}>Aceptada</Text>
-                        <Text style={styles.solicitudesSub}>3 Solicitudes</Text>
-                        <Text style={styles.statusEmoji}>✅</Text>
-                    </View>
-
-                    <View style={styles.cardItem}>
-                        <View style={[styles.illustrationBox, { backgroundColor: '#F3E8FF' }]}>
-                            <Text style={{ fontSize: 28 }}>⚛️</Text>
-                        </View>
-                        <Text style={[styles.statusLabel, styles.statusWaiting, { marginTop: 4 }]}>En espera</Text>
-                        <Text style={styles.solicitudesSub}>2 Solicitudes</Text>
-                        <Text style={styles.statusEmoji}>⏳</Text>
-                    </View>
-
-                    <View style={styles.cardItem}>
-                        <View style={[styles.illustrationBox, { backgroundColor: '#EFF6FF' }]}>
-                            <Text style={{ fontSize: 28 }}>📈</Text>
-                        </View>
-                        <Text style={[styles.statusLabel, styles.statusRejected, { marginTop: 4 }]}>Rechazada</Text>
-                        <Text style={styles.solicitudesSub}>1 Solicitud</Text>
-                        <Text style={styles.statusEmoji}>☹️</Text>
-                    </View>
-                </View>
+                )}
             </ScrollView>
         </SafeAreaView>
     );
@@ -122,14 +145,8 @@ const styles = StyleSheet.create({
     headerRow: {
         flexDirection: 'row',
         alignItems: 'center',
+        gap: 6,
         marginBottom: 20,
-    },
-    backChevron: {
-        fontSize: 32,
-        color: '#1E293B',
-        marginRight: 8,
-        fontWeight: '300',
-        marginTop: -4,
     },
     headerTitle: {
         fontSize: 20,
@@ -168,17 +185,18 @@ const styles = StyleSheet.create({
         fontSize: 14,
         fontWeight: '700',
         color: '#334155',
-        marginBottom: 12,
+        marginBottom: 14,
         marginLeft: 4,
     },
-    gridRow: {
+    gridWrap: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
-        gap: 8,
+        flexWrap: 'wrap',
+        gap: 10,
     },
     cardItem: {
-        flex: 1,
+        width: '31%',
         alignItems: 'center',
+        marginBottom: 10,
     },
     illustrationBox: {
         width: '100%',
@@ -197,9 +215,15 @@ const styles = StyleSheet.create({
         textAlign: 'center',
         marginBottom: 2,
     },
+    counterpartText: {
+        fontSize: 9,
+        color: '#64748B',
+        textAlign: 'center',
+        marginBottom: 2,
+    },
     statusLabel: {
         fontSize: 10,
-        fontWeight: '600',
+        fontWeight: '700',
         textAlign: 'center',
     },
     statusWaiting: {
@@ -208,16 +232,27 @@ const styles = StyleSheet.create({
     statusRejected: {
         color: '#DC2626',
     },
+    statusCanceled: {
+        color: '#64748B',
+    },
     statusAccepted: {
         color: '#16A34A',
     },
-    statusEmoji: {
-        fontSize: 14,
-        marginTop: 2,
+    statusIconWrap: {
+        marginTop: 3,
     },
-    solicitudesSub: {
-        fontSize: 9,
-        color: '#94A3B8',
+    emptyBox: {
+        paddingVertical: 32,
+        alignItems: 'center',
+        backgroundColor: '#F8FAFC',
+        borderRadius: 14,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+    },
+    emptyText: {
+        fontSize: 12,
+        color: '#64748B',
+        textAlign: 'center',
     },
 });
 

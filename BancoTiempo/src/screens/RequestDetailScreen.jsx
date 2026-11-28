@@ -7,116 +7,201 @@ import {
     SafeAreaView,
     StatusBar,
     ScrollView,
-    Image,
     Alert,
     Platform,
 } from 'react-native';
+import { Lucide } from '@react-native-vector-icons/lucide';
 import { colors } from '../styles/theme.js';
+import { useApp } from '../../components/AppContext.jsx';
 
 export const RequestDetailScreen = ({
                                         onRequestUpdate,
+                                        onNavigate,
                                         onBack,
                                     }) => {
-    const [status, setStatus] = useState('Pendiente');
+    const app = useApp();
+    const request =
+        (app?.requests || []).find((r) => r.id === app?.selectedRequestId) ||
+        (app?.requests || [])[0];
+
     const [notice, setNotice] = useState('');
 
+    if (!request) return null;
+
+    const currentUserId = app?.currentUser?.id || 'u-max';
+    const isProvider = request.providerId === currentUserId;
+    const isRequester = request.requesterId === currentUserId;
+    const isAdmin = Boolean(app?.currentUser?.isAdmin);
+
+    // RF-41: Habilitar acciones según rol (oferente vs solicitante) y estado
+    const canRespond = request.status === 'Pendiente' && (isProvider || isAdmin);
+    const canCancel =
+        (request.status === 'Pendiente' || request.status === 'Aceptada') &&
+        (isRequester || isAdmin);
+
+    const counterpartName = isProvider ? request.requesterName : request.providerName;
+    const counterpartRole = isProvider ? 'Solicitante' : 'Prestador del servicio';
+    const initials = counterpartName
+        .split(' ')
+        .slice(0, 2)
+        .map((w) => w[0])
+        .join('')
+        .toUpperCase();
+
     const handleAccept = () => {
-        setStatus('Aceptada');
-        setNotice('Solicitud aceptada. Los créditos han sido transferidos al concretar el servicio.');
+        if (app?.acceptRequest) app.acceptRequest(request.id);
+        setNotice(
+            'Solicitud aceptada. Ya pueden iniciar el intercambio activo para liberar los créditos al finalizar.'
+        );
         if (onRequestUpdate) onRequestUpdate('aceptada');
         if (Platform.OS !== 'web') Alert.alert('Aceptada', 'Has aceptado la solicitud con éxito.');
     };
 
     const handleReject = () => {
-        setStatus('Rechazada');
-        setNotice('Solicitud rechazada. Los créditos retenidos se devolvieron al solicitante.');
+        if (app?.rejectRequest) app.rejectRequest(request.id);
+        setNotice(
+            `Solicitud rechazada. Se devolvieron ${request.creditsCost} crédito(s) retenidos al solicitante.`
+        );
         if (onRequestUpdate) onRequestUpdate('rechazada');
         if (Platform.OS !== 'web') Alert.alert('Rechazada', 'La solicitud ha sido rechazada.');
     };
 
     const handleCancel = () => {
-        setStatus('Cancelada');
-        setNotice('Solicitud cancelada. Se regresaron los fondos al solicitante.');
+        if (app?.cancelRequest) app.cancelRequest(request.id);
+        setNotice(
+            `Solicitud cancelada. Se reembolsaron ${request.creditsCost} crédito(s) al solicitante.`
+        );
         if (onRequestUpdate) onRequestUpdate('cancelada');
         if (Platform.OS !== 'web') Alert.alert('Cancelada', 'Solicitud cancelada con éxito.');
+    };
+
+    const handleGoToExchange = () => {
+        if (app?.setActiveExchangeId) app.setActiveExchangeId(request.id);
+        if (onNavigate) onNavigate('activeExchange');
     };
 
     return (
         <SafeAreaView style={styles.container}>
             <StatusBar barStyle="dark-content" />
             <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-                <View style={styles.headerRow}>
-                    <TouchableOpacity onPress={onBack} disabled={!onBack}>
-                        <Text style={styles.backChevron}>‹</Text>
-                    </TouchableOpacity>
+                <TouchableOpacity style={styles.headerRow} activeOpacity={0.7} onPress={() => onBack && onBack()}>
+                    <Lucide name="chevron-left" size={24} color="#1E293B" />
                     <Text style={styles.headerTitle}>Detalle de Solicitud</Text>
-                </View>
+                </TouchableOpacity>
 
                 {notice ? <Text style={styles.noticeBanner}>{notice}</Text> : null}
 
                 <View style={styles.userSection}>
-                    <Image
-                        source={{ }}
-                        style={styles.avatar}
-                    />
-                    <Text style={styles.userName}>Ramiro Ramirez</Text>
+                    <View style={styles.avatarCircle}>
+                        <Text style={styles.avatarInitials}>{initials}</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                        <Text style={styles.userName}>{counterpartName}</Text>
+                        <Text style={styles.userRole}>{counterpartRole}</Text>
+                    </View>
                 </View>
 
                 <View style={styles.metaList}>
                     <View style={styles.metaRow}>
+                        <Text style={styles.metaLabel}>Servicio:</Text>
+                        <Text style={styles.metaValue}>{request.serviceFullTitle || request.serviceTitle}</Text>
+                    </View>
+
+                    <View style={styles.metaRow}>
                         <Text style={styles.metaLabel}>Estado:</Text>
-                        <View style={[
-                            styles.statusBadge,
-                            status === 'Pendiente' ? styles.badgePending :
-                                status === 'Aceptada' ? styles.badgeAccepted :
-                                    status === 'Rechazada' ? styles.badgeRejected : styles.badgeCanceled
-                        ]}>
-                            <Text style={styles.statusBadgeText}>{status}</Text>
+                        <View
+                            style={[
+                                styles.statusBadge,
+                                request.status === 'Pendiente'
+                                    ? styles.badgePending
+                                    : request.status === 'Aceptada' || request.status === 'Completada'
+                                        ? styles.badgeAccepted
+                                        : request.status === 'Rechazada'
+                                            ? styles.badgeRejected
+                                            : styles.badgeCanceled,
+                            ]}
+                        >
+                            <Text style={styles.statusBadgeText}>{request.status}</Text>
                         </View>
                     </View>
 
                     <View style={styles.metaRow}>
+                        <Text style={styles.metaLabel}>Créditos en garantía:</Text>
+                        <Text style={styles.metaValue}>{request.creditsCost} h</Text>
+                    </View>
+
+                    <View style={styles.metaRow}>
                         <Text style={styles.metaLabel}>Fecha:</Text>
-                        <Text style={styles.metaValue}>04/10/2026</Text>
+                        <Text style={styles.metaValue}>{request.date}</Text>
                     </View>
 
                     <View style={styles.metaRow}>
                         <Text style={styles.metaLabel}>Hora:</Text>
-                        <Text style={styles.metaValue}>11:42 - 1:00</Text>
+                        <Text style={styles.metaValue}>{request.time}</Text>
                     </View>
                 </View>
 
                 <View style={styles.messageSection}>
                     <Text style={styles.messageLabel}>Mensaje:</Text>
                     <View style={styles.messageCard}>
-                        <Text style={styles.messageText}>Quiero tomar el servicio</Text>
+                        <Text style={styles.messageText}>{request.message}</Text>
                     </View>
                 </View>
 
                 <View style={styles.actionsContainer}>
-                    <TouchableOpacity
-                        style={[styles.btn, styles.btnBlue]}
-                        activeOpacity={0.85}
-                        onPress={handleAccept}
-                    >
-                        <Text style={styles.btnTextWhite}>Aceptar</Text>
-                    </TouchableOpacity>
+                    {canRespond ? (
+                        <>
+                            <TouchableOpacity
+                                style={[styles.btn, styles.btnBlue]}
+                                activeOpacity={0.85}
+                                onPress={handleAccept}
+                            >
+                                <Text style={styles.btnTextWhite}>Aceptar</Text>
+                            </TouchableOpacity>
 
-                    <TouchableOpacity
-                        style={[styles.btn, styles.btnDark]}
-                        activeOpacity={0.85}
-                        onPress={handleReject}
-                    >
-                        <Text style={styles.btnTextWhite}>Rechazar</Text>
-                    </TouchableOpacity>
+                            <TouchableOpacity
+                                style={[styles.btn, styles.btnDark]}
+                                activeOpacity={0.85}
+                                onPress={handleReject}
+                            >
+                                <Text style={styles.btnTextWhite}>Rechazar</Text>
+                            </TouchableOpacity>
+                        </>
+                    ) : null}
 
-                    <TouchableOpacity
-                        style={[styles.btn, styles.btnGray]}
-                        activeOpacity={0.85}
-                        onPress={handleCancel}
-                    >
-                        <Text style={styles.btnTextMuted}>Cancelar</Text>
-                    </TouchableOpacity>
+                    {canCancel ? (
+                        <TouchableOpacity
+                            style={[styles.btn, styles.btnGray]}
+                            activeOpacity={0.85}
+                            onPress={handleCancel}
+                        >
+                            <Text style={styles.btnTextMuted}>Cancelar solicitud</Text>
+                        </TouchableOpacity>
+                    ) : null}
+
+                    {request.status === 'Aceptada' && onNavigate ? (
+                        <TouchableOpacity
+                            style={[styles.btn, styles.btnGreen]}
+                            activeOpacity={0.85}
+                            onPress={handleGoToExchange}
+                        >
+                            <Text style={styles.btnTextWhite}>Ir al Intercambio Activo →</Text>
+                        </TouchableOpacity>
+                    ) : null}
+
+                    {request.status === 'Completada' && !request.rated && onNavigate ? (
+                        <TouchableOpacity
+                            style={[styles.btn, styles.btnBlue, styles.btnRow]}
+                            activeOpacity={0.85}
+                            onPress={() => {
+                                if (app?.setActiveExchangeId) app.setActiveExchangeId(request.id);
+                                onNavigate('rate');
+                            }}
+                        >
+                            <Lucide name="star" size={16} color="#FFFFFF" />
+                            <Text style={styles.btnTextWhite}>Calificar Servicio</Text>
+                        </TouchableOpacity>
+                    ) : null}
                 </View>
             </ScrollView>
         </SafeAreaView>
@@ -136,14 +221,8 @@ const styles = StyleSheet.create({
     headerRow: {
         flexDirection: 'row',
         alignItems: 'center',
+        gap: 6,
         marginBottom: 20,
-    },
-    backChevron: {
-        fontSize: 32,
-        color: '#1E293B',
-        marginRight: 8,
-        fontWeight: '300',
-        marginTop: -4,
     },
     headerTitle: {
         fontSize: 20,
@@ -164,56 +243,77 @@ const styles = StyleSheet.create({
     userSection: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 16,
+        gap: 14,
         marginBottom: 24,
     },
-    avatar: {
-        width: 60,
-        height: 60,
-        borderRadius: 30,
-        borderWidth: 3,
-        borderColor: '#F1F5F9',
+    avatarCircle: {
+        width: 58,
+        height: 58,
+        borderRadius: 29,
+        backgroundColor: '#EFF6FF',
+        borderWidth: 2,
+        borderColor: '#BFDBFE',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    avatarInitials: {
+        fontSize: 18,
+        fontWeight: '800',
+        color: '#1D4ED8',
     },
     userName: {
         fontSize: 18,
         fontWeight: '700',
         color: '#1E293B',
     },
+    userRole: {
+        fontSize: 12,
+        color: '#64748B',
+        marginTop: 2,
+    },
     metaList: {
-        gap: 14,
-        marginBottom: 24,
+        gap: 12,
+        marginBottom: 22,
+        backgroundColor: '#F8FAFC',
+        borderRadius: 16,
+        padding: 14,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
     },
     metaRow: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
+        gap: 8,
     },
     metaLabel: {
-        fontSize: 14,
+        fontSize: 13,
         fontWeight: '600',
         color: '#334155',
     },
     metaValue: {
-        fontSize: 14,
-        color: '#64748B',
-        fontWeight: '500',
+        fontSize: 13,
+        color: '#475569',
+        fontWeight: '600',
+        flexShrink: 1,
+        textAlign: 'right',
     },
     statusBadge: {
-        paddingHorizontal: 16,
-        paddingVertical: 5,
+        paddingHorizontal: 14,
+        paddingVertical: 4,
         borderRadius: 12,
     },
     badgePending: {
-        backgroundColor: '#EF4444',
+        backgroundColor: '#F59E0B',
     },
     badgeAccepted: {
         backgroundColor: '#10B981',
     },
     badgeRejected: {
-        backgroundColor: '#6B7280',
+        backgroundColor: '#EF4444',
     },
     badgeCanceled: {
-        backgroundColor: '#9CA3AF',
+        backgroundColor: '#64748B',
     },
     statusBadgeText: {
         color: '#FFFFFF',
@@ -221,7 +321,7 @@ const styles = StyleSheet.create({
         fontWeight: '700',
     },
     messageSection: {
-        marginBottom: 28,
+        marginBottom: 24,
     },
     messageLabel: {
         fontSize: 14,
@@ -232,10 +332,10 @@ const styles = StyleSheet.create({
     messageCard: {
         backgroundColor: '#F8FAFC',
         borderRadius: 18,
-        padding: 20,
+        padding: 18,
         borderWidth: 1,
         borderColor: '#E2E8F0',
-        minHeight: 80,
+        minHeight: 72,
         justifyContent: 'center',
     },
     messageText: {
@@ -251,6 +351,10 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
+    btnRow: {
+        flexDirection: 'row',
+        gap: 8,
+    },
     btnBlue: {
         backgroundColor: colors.primary,
     },
@@ -262,7 +366,7 @@ const styles = StyleSheet.create({
     },
     btnGreen: {
         backgroundColor: '#10B981',
-        marginTop: 6,
+        marginTop: 4,
     },
     btnTextWhite: {
         color: '#FFFFFF',
@@ -270,7 +374,7 @@ const styles = StyleSheet.create({
         fontWeight: '600',
     },
     btnTextMuted: {
-        color: '#6B7280',
+        color: '#475569',
         fontSize: 15,
         fontWeight: '600',
     },

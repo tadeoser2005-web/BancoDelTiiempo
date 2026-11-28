@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
     View,
     Text,
@@ -7,24 +7,104 @@ import {
     SafeAreaView,
     StatusBar,
     ScrollView,
-    Image,
+    TextInput,
+    Switch,
+    Modal,
     Alert,
     Platform,
 } from 'react-native';
+import { Lucide } from '@react-native-vector-icons/lucide';
+import AdminSidebar from '../../components/AdminSidebar.jsx';
+import { useApp } from '../../components/AppContext.jsx';
 
-export const AdminUserDetailScreen = () => {
-    const [status, setStatus] = useState('activo');
+export const AdminUserDetailScreen = ({ onNavigate, onBack }) => {
+    const app = useApp();
+    const isNewMode = app?.selectedAdminUserId === 'NEW';
+    const selectedUser = isNewMode
+        ? null
+        : (app?.users || []).find((u) => u.id === app?.selectedAdminUserId) ||
+          (app?.users || [])[0];
+
+    const [name, setName] = useState(selectedUser?.name || '');
+    const [email, setEmail] = useState(selectedUser?.email || '');
+    const [matricula, setMatricula] = useState(selectedUser?.matricula || '');
+    const [career, setCareer] = useState(selectedUser?.career || '');
+    const [isAdmin, setIsAdmin] = useState(Boolean(selectedUser?.isAdmin));
+    const [isActive, setIsActive] = useState(selectedUser ? selectedUser.isActive : true);
+    const [credits, setCredits] = useState(
+        selectedUser ? String(selectedUser.credits) : '5.0'
+    );
     const [feedback, setFeedback] = useState('');
+    const [errorMsg, setErrorMsg] = useState('');
+    const [showConfirmDelete, setShowConfirmDelete] = useState(false);
+
+    useEffect(() => {
+        if (isNewMode) {
+            setName('');
+            setEmail('');
+            setMatricula('');
+            setCareer('');
+            setIsAdmin(false);
+            setIsActive(true);
+            setCredits('5.0');
+        } else if (selectedUser) {
+            setName(selectedUser.name);
+            setEmail(selectedUser.email);
+            setMatricula(selectedUser.matricula || '');
+            setCareer(selectedUser.career || '');
+            setIsAdmin(Boolean(selectedUser.isAdmin));
+            setIsActive(Boolean(selectedUser.isActive));
+            setCredits(String(selectedUser.credits));
+        }
+        setFeedback('');
+        setErrorMsg('');
+    }, [app?.selectedAdminUserId]);
+
+    const initials = (name || 'NU')
+        .split(' ')
+        .slice(0, 2)
+        .map((w) => w[0])
+        .join('')
+        .toUpperCase();
 
     const handleSave = () => {
+        if (app?.adminSaveUser) {
+            const res = app.adminSaveUser({
+                id: isNewMode ? null : selectedUser?.id,
+                name,
+                email,
+                matricula,
+                career,
+                isAdmin,
+                isActive,
+                credits,
+            });
+            if (!res.ok) {
+                setErrorMsg(res.error);
+                setFeedback('');
+                if (Platform.OS !== 'web') Alert.alert('Error de validación', res.error);
+                return;
+            }
+            setErrorMsg('');
+            const msg = res.isNew
+                ? 'Nuevo usuario creado correctamente.'
+                : 'Cambios guardados con éxito.';
+            setFeedback(msg);
+            if (Platform.OS !== 'web') Alert.alert('Guardado', msg);
+            return;
+        }
         setFeedback('Cambios guardados con éxito.');
-        if (Platform.OS !== 'web') Alert.alert('Guardado', 'Los datos del usuario han sido actualizados.');
     };
 
-    const handleDelete = () => {
-        setStatus('inactivo');
-        const msg = 'Usuario marcado como inactivo ';
+    const executeLogicalDelete = () => {
+        if (selectedUser && app?.adminDeactivateUser) {
+            app.adminDeactivateUser(selectedUser.id);
+        }
+        setIsActive(false);
+        setShowConfirmDelete(false);
+        const msg = 'Usuario marcado como inactivo (borrado lógico R13).';
         setFeedback(msg);
+        setErrorMsg('');
         if (Platform.OS !== 'web') Alert.alert('Cuenta Inactivada', msg);
     };
 
@@ -32,89 +112,167 @@ export const AdminUserDetailScreen = () => {
         <SafeAreaView style={styles.container}>
             <StatusBar barStyle="dark-content" />
             <View style={styles.mainLayout}>
-                <View style={styles.sidebar}>
-                    <View style={styles.sideItem}>
-                        <Text style={styles.sideIcon}>📊</Text>
-                        <Text style={styles.sideLabel}>Dashboard</Text>
-                    </View>
-
-                    <View style={[styles.sideItem, styles.sideItemActive]}>
-                        <Text style={styles.sideIcon}>👥</Text>
-                        <Text style={[styles.sideLabel, styles.sideLabelActive]}>Gestión{'\n'}Usuarios</Text>
-                    </View>
-
-                    <View style={styles.sideItem}>
-                        <Text style={styles.sideIcon}>⚙️</Text>
-                        <Text style={styles.sideLabel}>GesServ</Text>
-                    </View>
-
-                    <View style={styles.sideItem}>
-                        <Text style={styles.sideIcon}>📋</Text>
-                        <Text style={styles.sideLabel}>Reportes</Text>
-                    </View>
-
-                    <View style={styles.sideItem}>
-                        <Text style={styles.sideIcon}>⚡</Text>
-                        <Text style={styles.sideLabel}>Transaccione</Text>
-                    </View>
-                </View>
+                <AdminSidebar activeScreen="adminUsers" onNavigate={onNavigate} />
 
                 {/* Content */}
-                <ScrollView style={styles.contentScroll} contentContainerStyle={styles.scrollPadding} showsVerticalScrollIndicator={false}>
-                    <Text style={styles.headerTitle}>Detalle del usuario</Text>
+                <ScrollView
+                    style={styles.contentScroll}
+                    contentContainerStyle={styles.scrollPadding}
+                    showsVerticalScrollIndicator={false}
+                >
+                    <View style={styles.headerRow}>
+                        {onBack ? (
+                            <TouchableOpacity style={styles.backBtn} onPress={onBack} activeOpacity={0.7}>
+                                <Lucide name="chevron-left" size={22} color="#1E293B" />
+                            </TouchableOpacity>
+                        ) : null}
+                        <Text style={styles.headerTitle}>
+                            {isNewMode ? 'Nuevo Usuario' : 'Detalle del usuario'}
+                        </Text>
+                    </View>
 
+                    {errorMsg ? <Text style={styles.errorBanner}>{errorMsg}</Text> : null}
                     {feedback ? <Text style={styles.feedbackBanner}>{feedback}</Text> : null}
 
                     <View style={styles.profileBox}>
-                        <Image
-                            source={{}}//imagencita de perfil
-                            style={styles.avatar}
-                        />
-                        <Text style={styles.userName}>Ramiro Ramirez</Text>
-                        <View style={[styles.statusBadge, status === 'activo' ? styles.statusActive : styles.statusInactive]}>
-                            <Text style={styles.statusBadgeText}>{status === 'activo' ? 'Activo' : 'Inactivo'}</Text>
+                        <View style={styles.avatarCircle}>
+                            <Text style={styles.avatarInitials}>{initials}</Text>
+                        </View>
+                        <Text style={styles.userName}>{name || 'Nuevo Alumno'}</Text>
+                        <View style={[styles.statusBadge, isActive ? styles.statusActive : styles.statusInactive]}>
+                            <Text style={styles.statusBadgeText}>
+                                {isActive ? 'Activo' : 'Inactivo'}
+                            </Text>
                         </View>
                     </View>
 
+                    {/* RF-81: Campos editables */}
                     <View style={styles.fieldsList}>
-                        <View style={styles.fieldRow}>
-                            <Text style={styles.fieldLabel}>Nombre completo:</Text>
-                            <Text style={styles.fieldValue}>Ramiro Ramirez Hernandez</Text>
+                        <View style={styles.fieldGroup}>
+                            <Text style={styles.fieldLabel}>Nombre completo *</Text>
+                            <TextInput
+                                style={styles.input}
+                                value={name}
+                                onChangeText={setName}
+                                placeholder="Nombre completo del usuario"
+                            />
                         </View>
 
-                        <View style={styles.fieldRow}>
-                            <Text style={styles.fieldLabel}>Correo electronico:</Text>
-                            <Text style={styles.fieldValue}>ramiro@ramirez.com</Text>
+                        <View style={styles.fieldGroup}>
+                            <Text style={styles.fieldLabel}>Correo electrónico *</Text>
+                            <TextInput
+                                style={styles.input}
+                                value={email}
+                                onChangeText={setEmail}
+                                placeholder="usuario@upq.edu.mx"
+                                keyboardType="email-address"
+                                autoCapitalize="none"
+                            />
                         </View>
 
-                        <View style={styles.fieldRow}>
-                            <Text style={styles.fieldLabel}>Rol:</Text>
-                            <Text style={styles.fieldValue}>Usuario activo</Text>
+                        <View style={styles.fieldGroup}>
+                            <Text style={styles.fieldLabel}>Matrícula UPQ</Text>
+                            <TextInput
+                                style={styles.input}
+                                value={matricula}
+                                onChangeText={setMatricula}
+                                placeholder="122045678"
+                            />
                         </View>
 
-                        <View style={styles.fieldRow}>
-                            <Text style={styles.fieldLabel}>Estado:</Text>
-                            <Text style={styles.fieldValue}>{status}</Text>
+                        <View style={styles.fieldGroup}>
+                            <Text style={styles.fieldLabel}>Carrera / Programa</Text>
+                            <TextInput
+                                style={styles.input}
+                                value={career}
+                                onChangeText={setCareer}
+                                placeholder="ITI • 6to Cuatrimestre"
+                            />
                         </View>
 
-                        <View style={styles.fieldRow}>
-                            <Text style={styles.fieldLabel}>Creditos actuales:</Text>
-                            <Text style={styles.fieldValue}>8.5</Text>
+                        <View style={styles.fieldGroup}>
+                            <Text style={styles.fieldLabel}>Créditos actuales (horas)</Text>
+                            <TextInput
+                                style={styles.input}
+                                value={credits}
+                                onChangeText={setCredits}
+                                keyboardType="numeric"
+                                placeholder="8.5"
+                            />
+                        </View>
+
+                        <View style={styles.switchRow}>
+                            <Text style={styles.fieldLabel}>Rol de Administrador</Text>
+                            <Switch
+                                value={isAdmin}
+                                onValueChange={setIsAdmin}
+                                trackColor={{ false: '#CBD5E1', true: '#4F46E5' }}
+                                thumbColor="#FFFFFF"
+                            />
+                        </View>
+
+                        <View style={styles.switchRow}>
+                            <Text style={styles.fieldLabel}>Cuenta Activa</Text>
+                            <Switch
+                                value={isActive}
+                                onValueChange={setIsActive}
+                                trackColor={{ false: '#CBD5E1', true: '#22C55E' }}
+                                thumbColor="#FFFFFF"
+                            />
                         </View>
                     </View>
 
                     {/* Buttons */}
                     <View style={styles.actionsContainer}>
                         <TouchableOpacity style={styles.btnGreen} activeOpacity={0.85} onPress={handleSave}>
-                            <Text style={styles.btnGreenText}>Guardar cambios</Text>
+                            <Text style={styles.btnGreenText}>
+                                {isNewMode ? 'Crear usuario' : 'Guardar cambios'}
+                            </Text>
                         </TouchableOpacity>
 
-                        <TouchableOpacity style={styles.btnDark} activeOpacity={0.85} onPress={handleDelete}>
-                            <Text style={styles.btnDarkText}>Eliminar usuario</Text>
-                        </TouchableOpacity>
+                        {!isNewMode ? (
+                            <TouchableOpacity
+                                style={styles.btnDark}
+                                activeOpacity={0.85}
+                                onPress={() => setShowConfirmDelete(true)}
+                            >
+                                <Text style={styles.btnDarkText}>Eliminar usuario (Baja lógica)</Text>
+                            </TouchableOpacity>
+                        ) : null}
                     </View>
                 </ScrollView>
             </View>
+
+            {/* RF-84: Confirmación antes de baja lógica */}
+            <Modal
+                visible={showConfirmDelete}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setShowConfirmDelete(false)}
+            >
+                <View style={styles.modalBackdrop}>
+                    <View style={styles.modalCard}>
+                        <Text style={styles.modalTitle}>¿Inactivar cuenta de usuario?</Text>
+                        <Text style={styles.modalText}>
+                            La cuenta de "{name}" se marcará como inactiva preservando sus transacciones históricas.
+                        </Text>
+                        <View style={styles.modalBtns}>
+                            <TouchableOpacity
+                                style={styles.modalCancelBtn}
+                                onPress={() => setShowConfirmDelete(false)}
+                            >
+                                <Text style={styles.modalCancelText}>Cancelar</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={styles.modalConfirmBtn}
+                                onPress={executeLogicalDelete}
+                            >
+                                <Text style={styles.modalConfirmText}>Confirmar Baja</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
         </SafeAreaView>
     );
 };
@@ -128,71 +286,74 @@ const styles = StyleSheet.create({
         flex: 1,
         flexDirection: 'row',
     },
-    sidebar: {
-        width: 65,
-        backgroundColor: '#F8FAFC',
-        borderRightWidth: 1,
-        borderRightColor: '#E2E8F0',
-        paddingVertical: 16,
+    headerRow: {
+        flexDirection: 'row',
         alignItems: 'center',
-        gap: 16,
+        gap: 6,
     },
-    sideItem: {
-        alignItems: 'center',
-        paddingVertical: 6,
-        width: '100%',
+    backBtn: {
+        paddingRight: 4,
     },
-    sideItemActive: {
-        borderLeftWidth: 3,
-        borderLeftColor: '#0084FF',
-    },
-    sideIcon: {
-        fontSize: 18,
-        marginBottom: 2,
-    },
-    sideLabel: {
-        fontSize: 8,
-        color: '#64748B',
-        textAlign: 'center',
-    },
-    sideLabelActive: {
-        color: '#0084FF',
-        fontWeight: '700',
+    backChevron: {
+        fontSize: 28,
+        color: '#1E293B',
+        fontWeight: '300',
+        lineHeight: 28,
     },
     contentScroll: {
         flex: 1,
+        backgroundColor: '#F8FAFC',
     },
     scrollPadding: {
         padding: 16,
-        gap: 16,
+        gap: 14,
         paddingBottom: 40,
     },
     headerTitle: {
         fontSize: 16,
-        fontWeight: '700',
+        fontWeight: '800',
         color: '#1E293B',
-        marginBottom: 8,
+    },
+    errorBanner: {
+        backgroundColor: '#FEE2E2',
+        borderColor: '#FECACA',
+        borderWidth: 1,
+        color: '#DC2626',
+        padding: 9,
+        borderRadius: 10,
+        fontSize: 11,
+        fontWeight: '600',
+        textAlign: 'center',
     },
     feedbackBanner: {
         backgroundColor: '#F0FDF4',
         borderColor: '#BBF7D0',
         borderWidth: 1,
         color: '#15803D',
-        padding: 8,
-        borderRadius: 8,
+        padding: 9,
+        borderRadius: 10,
         fontSize: 11,
+        fontWeight: '600',
         textAlign: 'center',
     },
     profileBox: {
         alignItems: 'center',
-        gap: 8,
+        gap: 6,
     },
-    avatar: {
-        width: 64,
-        height: 64,
-        borderRadius: 32,
-        borderWidth: 3,
-        borderColor: '#E2E8F0',
+    avatarCircle: {
+        width: 60,
+        height: 60,
+        borderRadius: 30,
+        backgroundColor: '#EFF6FF',
+        borderWidth: 2,
+        borderColor: '#BFDBFE',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    avatarInitials: {
+        fontSize: 18,
+        fontWeight: '800',
+        color: '#1D4ED8',
     },
     userName: {
         fontSize: 15,
@@ -202,7 +363,7 @@ const styles = StyleSheet.create({
     statusBadge: {
         borderRadius: 12,
         paddingHorizontal: 12,
-        paddingVertical: 4,
+        paddingVertical: 3,
     },
     statusActive: {
         backgroundColor: '#10B981',
@@ -217,54 +378,116 @@ const styles = StyleSheet.create({
     },
     fieldsList: {
         gap: 10,
-        backgroundColor: '#F8FAFC',
-        borderRadius: 12,
+        backgroundColor: '#FFFFFF',
+        borderRadius: 14,
         padding: 14,
         borderWidth: 1,
         borderColor: '#E2E8F0',
     },
-    fieldRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
+    fieldGroup: {
+        gap: 4,
     },
     fieldLabel: {
         fontSize: 11,
-        color: '#64748B',
-        fontWeight: '500',
-    },
-    fieldValue: {
-        fontSize: 11,
-        color: '#1E293B',
+        color: '#475569',
         fontWeight: '600',
+    },
+    input: {
+        backgroundColor: '#F8FAFC',
+        borderWidth: 1,
+        borderColor: '#CBD5E1',
+        borderRadius: 10,
+        paddingHorizontal: 10,
+        paddingVertical: 7,
+        fontSize: 12,
+        color: '#0F172A',
+    },
+    switchRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingTop: 4,
     },
     actionsContainer: {
         gap: 10,
-        marginTop: 8,
+        marginTop: 4,
     },
     btnGreen: {
         backgroundColor: '#22C55E',
-        borderRadius: 20,
-        height: 42,
+        borderRadius: 18,
+        height: 44,
         alignItems: 'center',
         justifyContent: 'center',
     },
     btnGreenText: {
         color: '#FFFFFF',
         fontSize: 13,
-        fontWeight: '600',
+        fontWeight: '700',
     },
     btnDark: {
         backgroundColor: '#374151',
-        borderRadius: 20,
+        borderRadius: 18,
         height: 42,
         alignItems: 'center',
         justifyContent: 'center',
     },
     btnDarkText: {
         color: '#FFFFFF',
-        fontSize: 13,
+        fontSize: 12,
         fontWeight: '600',
+    },
+    modalBackdrop: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 24,
+    },
+    modalCard: {
+        backgroundColor: '#FFFFFF',
+        borderRadius: 18,
+        padding: 20,
+        width: '100%',
+        gap: 12,
+    },
+    modalTitle: {
+        fontSize: 16,
+        fontWeight: '800',
+        color: '#0F172A',
+    },
+    modalText: {
+        fontSize: 12,
+        color: '#475569',
+        lineHeight: 18,
+    },
+    modalBtns: {
+        flexDirection: 'row',
+        gap: 8,
+        marginTop: 4,
+    },
+    modalCancelBtn: {
+        flex: 1,
+        backgroundColor: '#F1F5F9',
+        paddingVertical: 10,
+        borderRadius: 12,
+        alignItems: 'center',
+    },
+    modalCancelText: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#475569',
+    },
+    modalConfirmBtn: {
+        flex: 1,
+        backgroundColor: '#EF4444',
+        paddingVertical: 10,
+        borderRadius: 12,
+        alignItems: 'center',
+    },
+    modalConfirmText: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#FFFFFF',
     },
 });
 

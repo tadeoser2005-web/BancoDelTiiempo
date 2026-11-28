@@ -7,36 +7,40 @@ import {
     SafeAreaView,
     StatusBar,
     ScrollView,
-    Image,
     TextInput,
     Alert,
+    Platform,
 } from 'react-native';
-
-const DEFAULT_AVATARS = [
-
-];//skins por defecto
+import { Lucide } from '@react-native-vector-icons/lucide';
+import { useApp } from '../../components/AppContext.jsx';
 
 export const ProfileScreen = ({ onNavigate, onBack }) => {
+    const app = useApp();
+    const user = app?.currentUser;
 
     const [isEditing, setIsEditing] = useState(false);
-    const [profileName, setProfileName] = useState('Juan Ramirez');
-    const [email, setEmail] = useState('juangramirez.com');
-    const [career, setCareer] = useState('Ing. en Tecnologías de la Información');
-    const [memberSince, setMemberSince] = useState('01/08/25');
-    const [avatar, setAvatar] = useState(DEFAULT_AVATARS[0]);
-    const [skills, setSkills] = useState([
-        'Programación',
-        'Matemáticas',
-        'Física cuántica',
-        'Álgebra Lineal',
-    ]);
     const [newSkillText, setNewSkillText] = useState('');
+
+    const profileName = user?.name || 'Max Barreto';
+    const email = user?.email || 'max@vaictam.upq.mx';
+    const career = user?.career || 'Ing. en Tecnologías de la Información';
+    const memberSince = user?.memberSince || '01/08/25';
+    const skills = user?.skills || ['Programación', 'Matemáticas', 'React Native'];
+    const rating = user?.rating ?? 4.7;
+    const servicesCompleted = user?.servicesCompleted ?? 12;
 
     const [tempName, setTempName] = useState(profileName);
     const [tempEmail, setTempEmail] = useState(email);
     const [tempCareer, setTempCareer] = useState(career);
     const [tempSkills, setTempSkills] = useState([...skills]);
-    const [tempAvatar, setTempAvatar] = useState(avatar);
+    const [feedbackMsg, setFeedbackMsg] = useState('');
+
+    const initials = profileName
+        .split(' ')
+        .slice(0, 2)
+        .map((w) => w[0])
+        .join('')
+        .toUpperCase();
 
     const handleBack = () => {
         if (isEditing) {
@@ -51,7 +55,7 @@ export const ProfileScreen = ({ onNavigate, onBack }) => {
         setTempEmail(email);
         setTempCareer(career);
         setTempSkills([...skills]);
-        setTempAvatar(avatar);
+        setFeedbackMsg('');
         setIsEditing(true);
     };
 
@@ -60,13 +64,21 @@ export const ProfileScreen = ({ onNavigate, onBack }) => {
             Alert.alert('Error', 'El nombre no puede estar vacío.');
             return;
         }
-        setProfileName(tempName.trim());
-        setEmail(tempEmail.trim());
-        setCareer(tempCareer.trim());
-        setSkills([...tempSkills]);
-        setAvatar(tempAvatar);
+        if (!tempEmail.includes('@')) {
+            Alert.alert('Correo inválido', 'Ingresa un correo electrónico válido con @.');
+            return;
+        }
+        if (app?.updateProfile) {
+            app.updateProfile({
+                fullName: tempName.trim(),
+                email: tempEmail.trim(),
+                career: tempCareer.trim(),
+                skills: [...tempSkills],
+            });
+        }
         setIsEditing(false);
-        Alert.alert('¡Éxito!', 'Perfil actualizado correctamente.');
+        setFeedbackMsg('Perfil actualizado correctamente.');
+        if (Platform.OS !== 'web') Alert.alert('¡Éxito!', 'Perfil actualizado correctamente.');
     };
 
     const handleCancelEdit = () => {
@@ -77,7 +89,7 @@ export const ProfileScreen = ({ onNavigate, onBack }) => {
         const trimmed = newSkillText.trim();
         if (!trimmed) return;
         if (tempSkills.includes(trimmed)) {
-            Alert.alert('Aviso', 'Esta habilidad ya existe en tu perfil.');
+            if (Platform.OS !== 'web') Alert.alert('Aviso', 'Esta habilidad ya existe en tu perfil.');
             return;
         }
         setTempSkills([...tempSkills, trimmed]);
@@ -88,14 +100,27 @@ export const ProfileScreen = ({ onNavigate, onBack }) => {
         setTempSkills(tempSkills.filter((s) => s !== skill));
     };
 
+    const handleLogout = () => {
+        if (app?.logout) {
+            app.logout();
+        }
+        if (onNavigate) {
+            onNavigate('login');
+        }
+    };
+
     return (
         <SafeAreaView style={styles.container}>
             <StatusBar barStyle="dark-content" />
-            <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+            <ScrollView
+                style={styles.scrollView}
+                contentContainerStyle={styles.scrollContent}
+                showsVerticalScrollIndicator={false}
+            >
                 {/* Header */}
                 <View style={styles.headerRow}>
                     <TouchableOpacity style={styles.backBtn} onPress={handleBack} activeOpacity={0.7}>
-                        <Text style={styles.backChevron}>‹</Text>
+                        <Lucide name="chevron-left" size={24} color="#1E293B" />
                         <Text style={styles.headerTitle}>
                             {isEditing ? 'Editar Perfil' : 'Mi perfil'}
                         </Text>
@@ -103,7 +128,8 @@ export const ProfileScreen = ({ onNavigate, onBack }) => {
 
                     {!isEditing ? (
                         <TouchableOpacity style={styles.editPencilBtn} onPress={handleStartEdit}>
-                            <Text style={styles.editPencilText}>✏️ Editar</Text>
+                            <Lucide name="pencil" size={13} color="#0084FF" />
+                            <Text style={styles.editPencilText}>Editar</Text>
                         </TouchableOpacity>
                     ) : (
                         <TouchableOpacity style={styles.saveTopBtn} onPress={handleSaveEdit}>
@@ -112,20 +138,23 @@ export const ProfileScreen = ({ onNavigate, onBack }) => {
                     )}
                 </View>
 
+                {feedbackMsg ? <Text style={styles.successBanner}>{feedbackMsg}</Text> : null}
+
                 {!isEditing ? (
                     <>
-                        {/* Profile Card Header (Matching PDF Page 20) */}
+                        {/* Profile Card Header */}
                         <View style={styles.profileCard}>
-                            <Image source={{ uri: avatar }} style={styles.avatar} />
+                            <View style={styles.avatarCircle}>
+                                <Text style={styles.avatarInitials}>{initials}</Text>
+                            </View>
                             <Text style={styles.profileName}>{profileName}</Text>
                             <View style={styles.ratingBadge}>
-                                <Text style={styles.starText}>★</Text>
-                                <Text style={styles.ratingValue}>4.2</Text>
+                                <Lucide name="star" size={13} color="#F59E0B" />
+                                <Text style={styles.ratingValue}>{rating}</Text>
                                 <Text style={styles.ratingDivider}>|</Text>
-                                <Text style={styles.servicesCount}>12 servicios</Text>
+                                <Text style={styles.servicesCount}>{servicesCompleted} servicios</Text>
                             </View>
 
-                            {/* Quick Edit Profile Button */}
                             <TouchableOpacity style={styles.editProfilePill} onPress={handleStartEdit}>
                                 <Text style={styles.editProfilePillText}>Editar información de perfil</Text>
                             </TouchableOpacity>
@@ -133,11 +162,11 @@ export const ProfileScreen = ({ onNavigate, onBack }) => {
 
                         <View style={styles.section}>
                             <Text style={styles.sectionHeading}>Mis habilidades</Text>
-                            <View style={styles.skillsList}>
+                            <View style={styles.skillsWrap}>
                                 {skills.map((skill, index) => (
-                                    <Text key={index} style={styles.skillItem}>
-                                        {skill}
-                                    </Text>
+                                    <View key={index} style={styles.skillPill}>
+                                        <Text style={styles.skillItem}>{skill}</Text>
+                                    </View>
                                 ))}
                             </View>
                         </View>
@@ -146,45 +175,51 @@ export const ProfileScreen = ({ onNavigate, onBack }) => {
                             <Text style={styles.sectionHeading}>Información</Text>
                             <View style={styles.infoGroup}>
                                 <Text style={styles.infoLabel}>
-                                    Correo electronico:  <Text style={styles.infoValue}>{email}</Text>
+                                    Correo electrónico:  <Text style={styles.infoValue}>{email}</Text>
                                 </Text>
                                 <Text style={styles.infoLabel}>
                                     Carrera:  <Text style={styles.infoValue}>{career}</Text>
                                 </Text>
                                 <Text style={styles.infoLabel}>
-                                    Miembro desde  <Text style={styles.infoValue}>{memberSince}</Text>
+                                    Rol:  <Text style={styles.infoValue}>{user?.role || 'Usuario'}</Text>
+                                </Text>
+                                <Text style={styles.infoLabel}>
+                                    Miembro desde:  <Text style={styles.infoValue}>{memberSince}</Text>
                                 </Text>
                             </View>
                         </View>
+
+                        {/* RF-74 & RNF-01: Panel Admin solo visible para administradores */}
+                        {user?.isAdmin && onNavigate ? (
+                            <View style={styles.adminAccessBox}>
+                                <TouchableOpacity
+                                    style={styles.adminAccessBtn}
+                                    activeOpacity={0.8}
+                                    onPress={() => onNavigate('adminDashboard')}
+                                >
+                                    <Text style={styles.adminAccessText}>Panel de Administración →</Text>
+                                </TouchableOpacity>
+                            </View>
+                        ) : null}
+
+                        {/* RF-63: Cerrar sesión */}
+                        <TouchableOpacity
+                            style={styles.logoutBtn}
+                            activeOpacity={0.8}
+                            onPress={handleLogout}
+                        >
+                            <Text style={styles.logoutBtnText}>Cerrar sesión</Text>
+                        </TouchableOpacity>
                     </>
                 ) : (
                     <View style={styles.editContainer}>
-                        <View style={styles.avatarEditBox}>
-                            <Image source={{ uri: tempAvatar }} style={styles.avatarPreview} />
-                            <Text style={styles.editHelpText}>Selecciona tu avatar:</Text>
-                            <View style={styles.avatarOptionsRow}>
-                                {DEFAULT_AVATARS.map((uri, idx) => (
-                                    <TouchableOpacity
-                                        key={idx}
-                                        onPress={() => setTempAvatar(uri)}
-                                        style={[
-                                            styles.avatarThumbWrapper,
-                                            tempAvatar === uri && styles.avatarThumbSelected,
-                                        ]}
-                                    >
-                                        <Image source={{ uri }} style={styles.avatarThumb} />
-                                    </TouchableOpacity>
-                                ))}
-                            </View>
-                        </View>
-
                         <View style={styles.editCard}>
                             <Text style={styles.fieldLabel}>Nombre Completo</Text>
                             <TextInput
                                 style={styles.fieldInput}
                                 value={tempName}
                                 onChangeText={setTempName}
-                                placeholder="Juan Ramirez"
+                                placeholder="Nombre completo"
                             />
 
                             <Text style={styles.fieldLabel}>Correo Electrónico</Text>
@@ -192,7 +227,7 @@ export const ProfileScreen = ({ onNavigate, onBack }) => {
                                 style={styles.fieldInput}
                                 value={tempEmail}
                                 onChangeText={setTempEmail}
-                                placeholder="juan@upq.edu.mx"
+                                placeholder="correo@upq.edu.mx"
                                 keyboardType="email-address"
                                 autoCapitalize="none"
                             />
@@ -214,7 +249,7 @@ export const ProfileScreen = ({ onNavigate, onBack }) => {
                                     style={styles.newSkillInput}
                                     value={newSkillText}
                                     onChangeText={setNewSkillText}
-                                    placeholder="Nueva habilidad "
+                                    placeholder="Nueva habilidad"
                                 />
                                 <TouchableOpacity style={styles.addBtn} onPress={handleAddSkill}>
                                     <Text style={styles.addBtnText}>+ Agregar</Text>
@@ -229,7 +264,7 @@ export const ProfileScreen = ({ onNavigate, onBack }) => {
                                             style={styles.removeChipBtn}
                                             onPress={() => handleRemoveSkill(sk)}
                                         >
-                                            <Text style={styles.removeChipText}>✕</Text>
+                                            <Lucide name="x" size={10} color="#1E40AF" />
                                         </TouchableOpacity>
                                     </View>
                                 ))}
@@ -259,13 +294,13 @@ export const ProfileScreen = ({ onNavigate, onBack }) => {
 
             <View style={styles.bottomTabBar}>
                 <TouchableOpacity style={styles.tabBtn} onPress={() => onNavigate && onNavigate('favorites')}>
-                    <Text style={styles.tabIcon}>♡</Text>
+                    <Lucide name="heart" size={22} color="#94A3B8" />
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.tabBtn} onPress={() => onNavigate && onNavigate('home')}>
-                    <Text style={styles.tabIcon}>⌂</Text>
+                    <Lucide name="house" size={22} color="#94A3B8" />
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.tabBtn} onPress={() => onNavigate && onNavigate('profile')}>
-                    <Text style={[styles.tabIcon, styles.activeTabIcon]}>👤</Text>
+                    <Lucide name="user" size={22} color="#0084FF" />
                 </TouchableOpacity>
             </View>
         </SafeAreaView>
@@ -277,10 +312,13 @@ const styles = StyleSheet.create({
         flex: 1,
         backgroundColor: '#FFFFFF',
     },
+    scrollView: {
+        flex: 1,
+    },
     scrollContent: {
         paddingHorizontal: 24,
         paddingTop: 16,
-        paddingBottom: 80,
+        paddingBottom: 28,
     },
     headerRow: {
         flexDirection: 'row',
@@ -291,13 +329,7 @@ const styles = StyleSheet.create({
     backBtn: {
         flexDirection: 'row',
         alignItems: 'center',
-    },
-    backChevron: {
-        fontSize: 32,
-        color: '#1E293B',
-        marginRight: 8,
-        fontWeight: '300',
-        marginTop: -4,
+        gap: 6,
     },
     headerTitle: {
         fontSize: 20,
@@ -305,6 +337,9 @@ const styles = StyleSheet.create({
         color: '#1E293B',
     },
     editPencilBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 5,
         backgroundColor: '#F1F5F9',
         paddingHorizontal: 12,
         paddingVertical: 6,
@@ -328,17 +363,35 @@ const styles = StyleSheet.create({
         fontSize: 12,
         fontWeight: '700',
     },
+    successBanner: {
+        backgroundColor: '#DCFCE7',
+        color: '#15803D',
+        padding: 10,
+        borderRadius: 12,
+        fontSize: 12,
+        fontWeight: '600',
+        textAlign: 'center',
+        marginBottom: 14,
+    },
     profileCard: {
         alignItems: 'center',
         marginBottom: 24,
     },
-    avatar: {
+    avatarCircle: {
         width: 80,
         height: 80,
         borderRadius: 40,
+        backgroundColor: '#EFF6FF',
         borderWidth: 3,
         borderColor: '#38BDF8',
+        alignItems: 'center',
+        justifyContent: 'center',
         marginBottom: 12,
+    },
+    avatarInitials: {
+        fontSize: 26,
+        fontWeight: '800',
+        color: '#1D4ED8',
     },
     profileName: {
         fontSize: 18,
@@ -384,21 +437,29 @@ const styles = StyleSheet.create({
         fontWeight: '600',
     },
     section: {
-        marginBottom: 24,
+        marginBottom: 22,
     },
     sectionHeading: {
         fontSize: 15,
         fontWeight: '700',
         color: '#1E293B',
-        marginBottom: 12,
+        marginBottom: 10,
     },
-    skillsList: {
+    skillsWrap: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
         gap: 8,
     },
+    skillPill: {
+        backgroundColor: '#F1F5F9',
+        borderRadius: 12,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+    },
     skillItem: {
-        fontSize: 13,
-        color: '#64748B',
-        paddingVertical: 2,
+        fontSize: 12,
+        color: '#334155',
+        fontWeight: '600',
     },
     infoGroup: {
         gap: 8,
@@ -411,44 +472,42 @@ const styles = StyleSheet.create({
         color: '#1E293B',
         fontWeight: '600',
     },
+    adminAccessBox: {
+        marginTop: 6,
+        marginBottom: 10,
+        alignItems: 'center',
+    },
+    adminAccessBtn: {
+        backgroundColor: '#EEF2FF',
+        borderWidth: 1,
+        borderColor: '#C7D2FE',
+        paddingHorizontal: 16,
+        paddingVertical: 11,
+        borderRadius: 14,
+        width: '100%',
+        alignItems: 'center',
+    },
+    adminAccessText: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#4F46E5',
+    },
+    logoutBtn: {
+        backgroundColor: '#FEE2E2',
+        borderWidth: 1,
+        borderColor: '#FECACA',
+        paddingVertical: 12,
+        borderRadius: 14,
+        alignItems: 'center',
+        marginTop: 4,
+    },
+    logoutBtnText: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#DC2626',
+    },
     editContainer: {
         gap: 16,
-    },
-    avatarEditBox: {
-        alignItems: 'center',
-        marginBottom: 8,
-    },
-    avatarPreview: {
-        width: 72,
-        height: 72,
-        borderRadius: 36,
-        borderWidth: 3,
-        borderColor: '#0084FF',
-        marginBottom: 8,
-    },
-    editHelpText: {
-        fontSize: 11,
-        color: '#64748B',
-        marginBottom: 6,
-    },
-    avatarOptionsRow: {
-        flexDirection: 'row',
-        gap: 8,
-    },
-    avatarThumbWrapper: {
-        width: 38,
-        height: 38,
-        borderRadius: 19,
-        borderWidth: 2,
-        borderColor: 'transparent',
-        overflow: 'hidden',
-    },
-    avatarThumbSelected: {
-        borderColor: '#0084FF',
-    },
-    avatarThumb: {
-        width: '100%',
-        height: '100%',
     },
     editCard: {
         backgroundColor: '#F8FAFC',
@@ -562,48 +621,18 @@ const styles = StyleSheet.create({
         fontWeight: '600',
     },
     bottomTabBar: {
-        position: 'absolute',
-        bottom: 0,
-        left: 0,
-        right: 0,
         height: 60,
         backgroundColor: '#FFFFFF',
         borderTopWidth: 1,
-        borderColor: '#E2E8F0',
+        borderTopColor: '#E2E8F0',
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-around',
-        paddingBottom: 8,
     },
     tabBtn: {
-        padding: 8,
-    },
-    tabIcon: {
-        fontSize: 22,
-        color: '#94A3B8',
-    },
-    activeTabIcon: {
-        color: '#0084FF',
-    },
-    adminAccessBox: {
-        marginTop: 8,
-        marginBottom: 20,
+        padding: 10,
         alignItems: 'center',
-    },
-    adminAccessBtn: {
-        backgroundColor: '#EEF2FF',
-        borderWidth: 1,
-        borderColor: '#C7D2FE',
-        paddingHorizontal: 16,
-        paddingVertical: 10,
-        borderRadius: 14,
-        width: '100%',
-        alignItems: 'center',
-    },
-    adminAccessText: {
-        fontSize: 12,
-        fontWeight: '700',
-        color: '#4F46E5',
+        justifyContent: 'center',
     },
 });
 

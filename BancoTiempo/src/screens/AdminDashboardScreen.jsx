@@ -3,52 +3,49 @@ import {
     View,
     Text,
     StyleSheet,
-    TouchableOpacity,
     SafeAreaView,
     StatusBar,
     ScrollView,
 } from 'react-native';
+import { Lucide } from '@react-native-vector-icons/lucide';
+import AdminSidebar from '../../components/AdminSidebar.jsx';
+import { useApp } from '../../components/AppContext.jsx';
 
-export const AdminDashboardScreen = () => {
+export const AdminDashboardScreen = ({ onNavigate }) => {
+    const app = useApp();
+    const users = app?.users || [];
+    const services = app?.services || [];
+    const requests = app?.requests || [];
+    const transactions = app?.transactions || [];
+
+    const activeUsersCount = users.filter((u) => u.isActive).length;
+    const activeServicesCount = services.filter((s) => s.status === 'Activo').length;
+    const totalCredits = users.reduce((sum, u) => sum + (Number(u.credits) || 0), 0).toFixed(1);
+    const completedTxCount = transactions.filter((t) => t.status === 'Completado').length;
+    const pendingReqCount = requests.filter((r) => r.status === 'Pendiente').length;
+
     return (
         <SafeAreaView style={styles.container}>
             <StatusBar barStyle="dark-content" />
             <View style={styles.mainLayout}>
-                <View style={styles.sidebar}>
-                    <View style={[styles.sideItem, styles.sideItemActive]}>
-                        <Text style={styles.sideIcon}>📊</Text>
-                        <Text style={[styles.sideLabel, styles.sideLabelActive]}>Dashboard</Text>
+                <AdminSidebar activeScreen="adminDashboard" onNavigate={onNavigate} />
+
+                <ScrollView
+                    style={styles.contentScroll}
+                    contentContainerStyle={styles.scrollPadding}
+                    showsVerticalScrollIndicator={false}
+                >
+                    <View style={styles.headerBlock}>
+                        <Text style={styles.headerTitle}>Dashboard Administrativo</Text>
+                        <Text style={styles.headerSub}>VAICTAM · Banco de Tiempo UPQ</Text>
                     </View>
 
-                    <View style={styles.sideItem}>
-                        <Text style={styles.sideIcon}>👥</Text>
-                        <Text style={styles.sideLabel}>Gestion{'\n'}Usuarios</Text>
-                    </View>
-
-                    <View style={styles.sideItem}>
-                        <Text style={styles.sideIcon}>⚙️</Text>
-                        <Text style={styles.sideLabel}>GesServ</Text>
-                    </View>
-
-                    <View style={styles.sideItem}>
-                        <Text style={styles.sideIcon}>📋</Text>
-                        <Text style={styles.sideLabel}>Reportes</Text>
-                    </View>
-
-                    <View style={styles.sideItem}>
-                        <Text style={styles.sideIcon}>⚡</Text>
-                        <Text style={styles.sideLabel}>Transaccione</Text>
-                    </View>
-                </View>
-
-                <ScrollView style={styles.contentScroll} contentContainerStyle={styles.scrollPadding} showsVerticalScrollIndicator={false}>
                     <View style={styles.darkChartCard}>
                         <View style={styles.chartAxisY}>
-                            <Text style={styles.chartAxisNum}>500</Text>
-                            <Text style={styles.chartAxisNum}>400</Text>
-                            <Text style={styles.chartAxisNum}>300</Text>
-                            <Text style={styles.chartAxisNum}>200</Text>
                             <Text style={styles.chartAxisNum}>100</Text>
+                            <Text style={styles.chartAxisNum}>75</Text>
+                            <Text style={styles.chartAxisNum}>50</Text>
+                            <Text style={styles.chartAxisNum}>25</Text>
                             <Text style={styles.chartAxisNum}>0</Text>
                         </View>
                         <View style={styles.chartBarsGroup}>
@@ -61,75 +58,81 @@ export const AdminDashboardScreen = () => {
                     </View>
 
                     <View style={styles.metricSummaryCard}>
-                        <Text style={styles.metricHeader}>Usuarios activos</Text>
-                        <Text style={styles.metricGrowth}>(+23) mas la ultima semana</Text>
+                        <Text style={styles.metricHeader}>Actividad de la Comunidad</Text>
+                        <Text style={styles.metricGrowth}>
+                            {activeUsersCount} de {users.length} alumnos activos en plataforma
+                        </Text>
 
                         <View style={styles.kpiRow}>
                             <View style={styles.kpiCol}>
-                                <Text style={styles.kpiTag}>Usuarios</Text>
-                                <Text style={styles.kpiValue}>32,984</Text>
+                                <Text style={styles.kpiTag}>Activos</Text>
+                                <Text style={styles.kpiValue}>{activeUsersCount}</Text>
                             </View>
                             <View style={styles.kpiCol}>
-                                <Text style={styles.kpiTag}>Clicks</Text>
-                                <Text style={styles.kpiValue}>2,42m</Text>
+                                <Text style={styles.kpiTag}>Servicios</Text>
+                                <Text style={styles.kpiValue}>{activeServicesCount}</Text>
                             </View>
                             <View style={styles.kpiCol}>
-                                <Text style={styles.kpiTag}>Ventas</Text>
-                                <Text style={styles.kpiValue}>2,400$</Text>
+                                <Text style={styles.kpiTag}>Horas</Text>
+                                <Text style={styles.kpiValue}>{totalCredits} h</Text>
                             </View>
                             <View style={styles.kpiCol}>
-                                <Text style={styles.kpiTag}>Items</Text>
-                                <Text style={styles.kpiValue}>320</Text>
+                                <Text style={styles.kpiTag}>Pendientes</Text>
+                                <Text style={styles.kpiValue}>{pendingReqCount}</Text>
                             </View>
                         </View>
                     </View>
 
-                    {/* Sales Overview */}
+                    {/* Exchanges Overview */}
                     <View style={styles.overviewCard}>
-                        <Text style={styles.overviewHeader}>Resumen de ventas</Text>
-                        <Text style={styles.overviewSub}>(+5) mas en 2026</Text>
-                        <View style={styles.wavyLineMock}>
-                            <Text style={{ color: '#10B981', fontSize: 24 }}>〰️〰️</Text>
+                        <Text style={styles.overviewHeader}>Resumen de Intercambios</Text>
+                        <Text style={styles.overviewSub}>
+                            {completedTxCount} sesiones completadas · 1 hora = 1 crédito
+                        </Text>
+                        <View style={styles.progressSummary}>
+                            <View style={styles.progressTrack}>
+                                <View
+                                    style={[
+                                        styles.progressFill,
+                                        {
+                                            width: `${Math.min(
+                                                100,
+                                                Math.round((completedTxCount / Math.max(1, transactions.length)) * 100)
+                                            )}%`,
+                                        },
+                                    ]}
+                                />
+                            </View>
+                            <Text style={styles.progressCaption}>
+                                {transactions.length} transacciones registradas en historial
+                            </Text>
                         </View>
                     </View>
 
-                    {/* Orders Overview */}
+                    {/* Recent Activity Timeline */}
                     <View style={styles.overviewCard}>
-                        <Text style={styles.overviewHeader}>Resumen de ordenes</Text>
-                        <Text style={styles.overviewSub}>+30% este mes</Text>
+                        <Text style={styles.overviewHeader}>Últimas Transacciones</Text>
+                        <Text style={styles.overviewSub}>Auditoría reciente del Banco de Tiempo</Text>
 
                         <View style={styles.timelineList}>
-                            <View style={styles.timelineItem}>
-                                <Text style={styles.timelineDot}>🟢</Text>
-                                <View style={styles.timelineBody}>
-                                    <Text style={styles.timelineTitle}>$2400, Cambio de diseno</Text>
-                                    <Text style={styles.timelineDate}>22 DEC 7:20 PM</Text>
+                            {transactions.slice(0, 4).map((tx) => (
+                                <View key={tx.id} style={styles.timelineItem}>
+                                    <Lucide
+                                        name={tx.status === 'Completado' ? 'check-circle-2' : 'clock'}
+                                        size={14}
+                                        color={tx.status === 'Completado' ? '#10B981' : '#F59E0B'}
+                                        style={{ marginTop: 1 }}
+                                    />
+                                    <View style={styles.timelineBody}>
+                                        <Text style={styles.timelineTitle}>
+                                            {tx.serviceTitle || 'Intercambio'} ({tx.credits || 1} cr)
+                                        </Text>
+                                        <Text style={styles.timelineDate}>
+                                            {tx.name} · {tx.date} · {tx.status}
+                                        </Text>
+                                    </View>
                                 </View>
-                            </View>
-
-                            <View style={styles.timelineItem}>
-                                <Text style={styles.timelineDot}>🔴</Text>
-                                <View style={styles.timelineBody}>
-                                    <Text style={styles.timelineTitle}>Nueva orden #4219423</Text>
-                                    <Text style={styles.timelineDate}>21 DEC 11:11 PM</Text>
-                                </View>
-                            </View>
-
-                            <View style={styles.timelineItem}>
-                                <Text style={styles.timelineDot}>🔵</Text>
-                                <View style={styles.timelineBody}>
-                                    <Text style={styles.timelineTitle}>Pagos de abril</Text>
-                                    <Text style={styles.timelineDate}>21 DEC 9:34 PM</Text>
-                                </View>
-                            </View>
-
-                            <View style={styles.timelineItem}>
-                                <Text style={styles.timelineDot}>🟠</Text>
-                                <View style={styles.timelineBody}>
-                                    <Text style={styles.timelineTitle}>Nueva tarjeta anadida para el pedido: #67676767</Text>
-                                    <Text style={styles.timelineDate}>24 DEC 3:52 PM</Text>
-                                </View>
-                            </View>
+                            ))}
                         </View>
                     </View>
                 </ScrollView>
@@ -147,44 +150,27 @@ const styles = StyleSheet.create({
         flex: 1,
         flexDirection: 'row',
     },
-    sidebar: {
-        width: 65,
-        backgroundColor: '#F8FAFC',
-        borderRightWidth: 1,
-        borderRightColor: '#E2E8F0',
-        paddingVertical: 16,
-        alignItems: 'center',
-        gap: 16,
-    },
-    sideItem: {
-        alignItems: 'center',
-        paddingVertical: 6,
-        width: '100%',
-    },
-    sideItemActive: {
-        borderLeftWidth: 3,
-        borderLeftColor: '#0084FF',
-    },
-    sideIcon: {
-        fontSize: 18,
-        marginBottom: 2,
-    },
-    sideLabel: {
-        fontSize: 8,
-        color: '#64748B',
-        textAlign: 'center',
-    },
-    sideLabelActive: {
-        color: '#0084FF',
-        fontWeight: '700',
-    },
     contentScroll: {
         flex: 1,
+        backgroundColor: '#F8FAFC',
     },
     scrollPadding: {
         padding: 14,
-        gap: 14,
+        gap: 12,
         paddingBottom: 40,
+    },
+    headerBlock: {
+        marginBottom: 2,
+    },
+    headerTitle: {
+        fontSize: 17,
+        fontWeight: '800',
+        color: '#0F172A',
+    },
+    headerSub: {
+        fontSize: 11,
+        color: '#64748B',
+        marginTop: 1,
     },
     darkChartCard: {
         backgroundColor: '#0F172A',
@@ -252,9 +238,10 @@ const styles = StyleSheet.create({
         color: '#94A3B8',
     },
     kpiValue: {
-        fontSize: 11,
-        fontWeight: '700',
+        fontSize: 12,
+        fontWeight: '800',
         color: '#1E293B',
+        marginTop: 2,
     },
     overviewCard: {
         backgroundColor: '#FFFFFF',
@@ -271,12 +258,26 @@ const styles = StyleSheet.create({
     overviewSub: {
         fontSize: 10,
         color: '#64748B',
-        marginBottom: 8,
+        marginBottom: 10,
     },
-    wavyLineMock: {
-        height: 40,
-        alignItems: 'center',
-        justifyContent: 'center',
+    progressSummary: {
+        gap: 6,
+    },
+    progressTrack: {
+        height: 8,
+        backgroundColor: '#E2E8F0',
+        borderRadius: 4,
+        overflow: 'hidden',
+    },
+    progressFill: {
+        height: '100%',
+        backgroundColor: '#10B981',
+        borderRadius: 4,
+    },
+    progressCaption: {
+        fontSize: 10,
+        color: '#475569',
+        fontWeight: '600',
     },
     timelineList: {
         gap: 10,
@@ -287,7 +288,7 @@ const styles = StyleSheet.create({
         alignItems: 'flex-start',
     },
     timelineDot: {
-        fontSize: 8,
+        fontSize: 9,
         marginTop: 2,
     },
     timelineBody: {
@@ -301,6 +302,7 @@ const styles = StyleSheet.create({
     timelineDate: {
         fontSize: 9,
         color: '#94A3B8',
+        marginTop: 1,
     },
 });
 

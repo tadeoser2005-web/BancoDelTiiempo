@@ -8,42 +8,52 @@ import {
     StatusBar,
     ScrollView,
 } from 'react-native';
+import { Lucide } from '@react-native-vector-icons/lucide';
+import { useApp } from '../../components/AppContext.jsx';
 
 export const CreditsScreen = ({
-                                  credits = 8.5,
+                                  credits,
                                   onBack,
                               }) => {
+    const app = useApp();
+    const user = app?.currentUser;
+    const balance = credits ?? user?.credits ?? 8.5;
+    const earned = user?.earnedCredits ?? 12.5;
+    const used = user?.usedCredits ?? 4.0;
+
+    const userMovements = (app?.movements || []).filter(
+        (m) => !user || m.userId === user.id
+    );
+
     return (
         <SafeAreaView style={styles.container}>
             <StatusBar barStyle="dark-content" />
             <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
                 {/* Header */}
-                <View style={styles.headerRow}>
-                    <TouchableOpacity onPress={onBack} disabled={!onBack}>
-                        <Text style={styles.backChevron}>‹</Text>
-                    </TouchableOpacity>
+                <TouchableOpacity style={styles.headerRow} activeOpacity={0.7} onPress={() => onBack && onBack()}>
+                    <Lucide name="chevron-left" size={24} color="#1E293B" />
                     <Text style={styles.headerTitle}>Mis créditos</Text>
-                </View>
+                </TouchableOpacity>
 
                 <View style={styles.purpleCard}>
                     <Text style={styles.purpleCardSub}>Tus créditos</Text>
-                    <Text style={styles.purpleCardMain}>{credits} h</Text>
-                    <Text style={styles.purpleCardFoot}>Saldo disponible</Text>
+                    <Text style={styles.purpleCardMain}>{balance} h</Text>
+                    <Text style={styles.purpleCardFoot}>Saldo disponible (1 hora = 1 crédito)</Text>
                 </View>
 
                 <View style={styles.statsRow}>
                     <View style={styles.statBox}>
                         <View style={styles.statTop}>
-                            <Text style={styles.arrowIcon}>↑</Text>
-                            <Text style={styles.statAmount}>12.5 h</Text>
+                            <Lucide name="arrow-up" size={18} color="#FFFFFF" />
+                            <Text style={styles.statAmount}>{earned} h</Text>
                         </View>
                         <Text style={styles.statLabel}>Ganados</Text>
                     </View>
 
                     <View style={styles.statBox}>
                         <View style={styles.statTop}>
-                            <Text style={styles.arrowIcon}>↓</Text>
-                            <Text style={styles.statAmount}>4 h</Text>
+                            <Lucide name="arrow-down" size={18} color="#FFFFFF" />
+                            <Text style={styles.statAmount}>{used} h</Text>
                         </View>
                         <Text style={styles.statLabel}>Utilizados</Text>
                     </View>
@@ -63,26 +73,32 @@ export const CreditsScreen = ({
                 </View>
 
                 <View style={styles.historySection}>
-                    <Text style={styles.historyTitle}>Ultimos movimientos</Text>
-                    <View style={styles.historyList}>
-                        <View style={styles.historyRow}>
-                            <Text style={[styles.historyBadge, { color: '#10B981' }]}>+1 crédito</Text>
-                            <Text style={styles.historyDesc}>Servicio realizado</Text>
-                            <Text style={styles.historyDate}>03/10/26</Text>
+                    <Text style={styles.historyTitle}>Últimos movimientos</Text>
+                    {userMovements.length === 0 ? (
+                        <Text style={styles.emptyText}>Aún no tienes movimientos registrados.</Text>
+                    ) : (
+                        <View style={styles.historyList}>
+                            {userMovements.map((mov) => {
+                                const badgeColor =
+                                    mov.amount > 0
+                                        ? '#10B981'
+                                        : mov.type === 'frozen'
+                                            ? '#F59E0B'
+                                            : '#EF4444';
+                                return (
+                                    <View key={mov.id} style={styles.historyRow}>
+                                        <Text style={[styles.historyBadge, { color: badgeColor }]}>
+                                            {mov.label}
+                                        </Text>
+                                        <Text style={styles.historyDesc} numberOfLines={1}>
+                                            {mov.description}
+                                        </Text>
+                                        <Text style={styles.historyDate}>{mov.date}</Text>
+                                    </View>
+                                );
+                            })}
                         </View>
-
-                        <View style={styles.historyRow}>
-                            <Text style={[styles.historyBadge, { color: '#F59E0B' }]}>-1 crédito</Text>
-                            <Text style={styles.historyDesc}>Servicio solicitado</Text>
-                            <Text style={styles.historyDate}>04/10/25</Text>
-                        </View>
-
-                        <View style={styles.historyRow}>
-                            <Text style={[styles.historyBadge, { color: '#3B82F6' }]}>+2 créditos</Text>
-                            <Text style={styles.historyDesc}>Servicio realizado</Text>
-                            <Text style={styles.historyDate}>02/10/26</Text>
-                        </View>
-                    </View>
+                    )}
                 </View>
             </ScrollView>
         </SafeAreaView>
@@ -102,14 +118,8 @@ const styles = StyleSheet.create({
     headerRow: {
         flexDirection: 'row',
         alignItems: 'center',
+        gap: 6,
         marginBottom: 20,
-    },
-    backChevron: {
-        fontSize: 32,
-        color: '#1E293B',
-        marginRight: 8,
-        fontWeight: '300',
-        marginTop: -4,
     },
     headerTitle: {
         fontSize: 20,
@@ -142,7 +152,7 @@ const styles = StyleSheet.create({
     },
     purpleCardFoot: {
         color: 'rgba(255, 255, 255, 0.85)',
-        fontSize: 13,
+        fontSize: 12,
     },
     statsRow: {
         flexDirection: 'row',
@@ -232,11 +242,12 @@ const styles = StyleSheet.create({
         paddingVertical: 8,
         borderBottomWidth: 1,
         borderBottomColor: '#F1F5F9',
+        gap: 8,
     },
     historyBadge: {
         fontSize: 12,
         fontWeight: '700',
-        width: 80,
+        width: 82,
     },
     historyDesc: {
         flex: 1,
@@ -247,6 +258,12 @@ const styles = StyleSheet.create({
     historyDate: {
         fontSize: 11,
         color: '#94A3B8',
+    },
+    emptyText: {
+        fontSize: 12,
+        color: '#64748B',
+        textAlign: 'center',
+        paddingVertical: 14,
     },
 });
 

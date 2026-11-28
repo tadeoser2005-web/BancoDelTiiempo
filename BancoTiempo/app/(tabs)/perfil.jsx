@@ -8,7 +8,13 @@ export default function ProfileTabRoute() {
 
   return (
     <ProfileScreen
-      onNavigate={(screen) => router.push(getExpoRoute(screen))}
+      onNavigate={(screen) => {
+        if (screen === 'login') {
+          router.replace(getExpoRoute(screen));
+        } else {
+          router.push(getExpoRoute(screen));
+        }
+      }}
       onBack={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
     />
   );

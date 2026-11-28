@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
     View,
     Text,
@@ -6,11 +6,66 @@ import {
     SafeAreaView,
     StatusBar,
     ScrollView,
-    Image,
     TouchableOpacity,
+    Alert,
+    Platform,
 } from 'react-native';
+import { Lucide } from '@react-native-vector-icons/lucide';
+import { useApp } from '../../components/AppContext.jsx';
 
 export const ActiveExchangeScreen = ({ onNavigate, onBack }) => {
+    const app = useApp();
+    const exchange =
+        (app?.requests || []).find((r) => r.id === app?.activeExchangeId) ||
+        (app?.requests || []).find((r) => r.status === 'Aceptada') ||
+        (app?.requests || [])[0];
+
+    const initialSeconds = Math.round((exchange?.creditsCost || 1) * 3600);
+    const [secondsLeft, setSecondsLeft] = useState(initialSeconds);
+
+    useEffect(() => {
+        setSecondsLeft(Math.round((exchange?.creditsCost || 1) * 3600));
+    }, [exchange?.id]);
+
+    useEffect(() => {
+        const timer = setInterval(() => {
+            setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
+        }, 1000);
+        return () => clearInterval(timer);
+    }, []);
+
+    const mins = Math.floor(secondsLeft / 60);
+    const secs = secondsLeft % 60;
+    const formattedTimer = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+    const handleComplete = () => {
+        if (exchange && app?.completeExchange) {
+            app.completeExchange(exchange.id);
+        }
+        if (Platform.OS !== 'web') {
+            Alert.alert(
+                'Intercambio Concluido',
+                'Los créditos retenidos fueron liberados y transferidos al prestador.'
+            );
+        }
+        if (onNavigate) {
+            onNavigate('rate');
+        }
+    };
+
+    const providerInitials = (exchange?.providerName || 'RR')
+        .split(' ')
+        .slice(0, 2)
+        .map((w) => w[0])
+        .join('')
+        .toUpperCase();
+    const requesterInitials = (exchange?.requesterName || 'MB')
+        .split(' ')
+        .slice(0, 2)
+        .map((w) => w[0])
+        .join('')
+        .toUpperCase();
+
     return (
         <SafeAreaView style={styles.container}>
             <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
@@ -19,7 +74,7 @@ export const ActiveExchangeScreen = ({ onNavigate, onBack }) => {
                 <View style={styles.headerRow}>
                     {onBack ? (
                         <TouchableOpacity style={styles.backBtn} activeOpacity={0.7} onPress={onBack}>
-                            <Text style={styles.backChevron}>‹</Text>
+                            <Lucide name="chevron-left" size={24} color="#1E293B" />
                         </TouchableOpacity>
                     ) : null}
                     <View style={styles.header}>
@@ -31,14 +86,20 @@ export const ActiveExchangeScreen = ({ onNavigate, onBack }) => {
                 <View style={styles.statusCard}>
                     <View style={styles.statusPill}>
                         <Text style={styles.statusDot}>●</Text>
-                        <Text style={styles.statusPillText}>En Progreso</Text>
+                        <Text style={styles.statusPillText}>
+                            {exchange?.status === 'Completada' ? 'Completado' : 'En Progreso'}
+                        </Text>
                     </View>
-                    <Text style={styles.serviceName}>Asesoria en Estructuras de Datos</Text>
-                    <Text style={styles.timeRemaining}>Tiempo acordado: 1.0 hora (1 credito)</Text>
+                    <Text style={styles.serviceName}>
+                        {exchange?.serviceFullTitle || exchange?.serviceTitle || 'Asesoría Académica'}
+                    </Text>
+                    <Text style={styles.timeRemaining}>
+                        Tiempo acordado: {exchange?.creditsCost || 1}.0 hora ({exchange?.creditsCost || 1} crédito)
+                    </Text>
                 </View>
 
                 <View style={styles.timerCircle}>
-                    <Text style={styles.timerText}>38:45</Text>
+                    <Text style={styles.timerText}>{formattedTimer}</Text>
                     <Text style={styles.timerLabel}>min restantes</Text>
                 </View>
 
@@ -46,26 +107,34 @@ export const ActiveExchangeScreen = ({ onNavigate, onBack }) => {
                     <Text style={styles.sectionTitle}>Participantes del Trueque</Text>
 
                     <View style={styles.participantRow}>
-                        <Image
-                            source={{ }}//le podemos meter una imagen para el avatar
-                            style={styles.avatar}
-                        />
+                        <View style={styles.avatarCircle}>
+                            <Text style={styles.avatarInitials}>{providerInitials}</Text>
+                        </View>
                         <View style={styles.participantInfo}>
-                            <Text style={styles.participantName}>Sebastian Medina (Prestador)</Text>
-                            <Text style={styles.participantMeta}>Ing. en Tecnologías de la Información</Text>
+                            <Text style={styles.participantName}>
+                                {exchange?.providerName || 'Ramiro Ramirez'} (Prestador)
+                            </Text>
+                            <Text style={styles.participantMeta}>
+                                {exchange?.providerCareer || 'Universidad Politécnica de Querétaro'}
+                            </Text>
                         </View>
                     </View>
 
                     <View style={styles.divider} />
 
                     <View style={styles.participantRow}>
-                        <Image
-                            source={{}}//podemos poner un avatar
-                            style={styles.avatar}
-                        />
+                        <View style={[styles.avatarCircle, { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' }]}>
+                            <Text style={[styles.avatarInitials, { color: '#047857' }]}>
+                                {requesterInitials}
+                            </Text>
+                        </View>
                         <View style={styles.participantInfo}>
-                            <Text style={styles.participantName}>Max Barreto (Solicitante)</Text>
-                            <Text style={styles.participantMeta}>1 credito temporalmente congelado </Text>
+                            <Text style={styles.participantName}>
+                                {exchange?.requesterName || 'Max Barreto'} (Solicitante)
+                            </Text>
+                            <Text style={styles.participantMeta}>
+                                {exchange?.creditsCost || 1} crédito temporalmente retenido
+                            </Text>
                         </View>
                     </View>
                 </View>
@@ -73,9 +142,9 @@ export const ActiveExchangeScreen = ({ onNavigate, onBack }) => {
                 <TouchableOpacity
                     style={styles.finishBtn}
                     activeOpacity={0.85}
-                    onPress={() => onNavigate && onNavigate('rate')}
+                    onPress={handleComplete}
                 >
-                    <Text style={styles.finishBtnText}>Concluir y Liberar Creditos </Text>
+                    <Text style={styles.finishBtnText}>Concluir y Liberar Créditos</Text>
                 </TouchableOpacity>
             </ScrollView>
         </SafeAreaView>
@@ -204,12 +273,20 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: 12,
     },
-    avatar: {
+    avatarCircle: {
         width: 44,
         height: 44,
         borderRadius: 22,
+        backgroundColor: '#EFF6FF',
         borderWidth: 2,
-        borderColor: '#CBD5E1',
+        borderColor: '#BFDBFE',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    avatarInitials: {
+        fontSize: 14,
+        fontWeight: '800',
+        color: '#1D4ED8',
     },
     participantInfo: {
         flex: 1,

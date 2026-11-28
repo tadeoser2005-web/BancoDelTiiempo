@@ -8,126 +8,31 @@ import {
     StatusBar,
     ScrollView,
     TextInput,
-    Alert,
+    Modal,
 } from 'react-native';
+import { Lucide } from '@react-native-vector-icons/lucide';
+import AdminSidebar from '../../components/AdminSidebar.jsx';
+import { useApp } from '../../components/AppContext.jsx';
 
-export const AdminServicesScreen = () => {
+export const AdminServicesScreen = ({ onNavigate }) => {
+    const app = useApp();
     const [searchQuery, setSearchQuery] = useState('');
     const [filterTab, setFilterTab] = useState('todos');
+    const [confirmService, setConfirmService] = useState(null);
 
-    const [servicesList, setServicesList] = useState([
-        {
-            id: 'srv-1',
-            title: 'Programación y Estructuras de Datos',
-            category: 'Programación',
-            provider: 'Ramiro Ramirez',
-            studentId: '4950234902',
-            hours: 1,
-            rating: 4.5,
-            reviews: 13,
-            status: 'Activo',
-            availability: 'Lun-Jue 14:00-18:00',
-        },
-        {
-            id: 'srv-2',
-            title: 'Cálculo Diferencial e Integral',
-            category: 'Matemáticas',
-            provider: 'Jason Gomez',
-            studentId: '4950234915',
-            hours: 1,
-            rating: 4.0,
-            reviews: 15,
-            status: 'Activo',
-            availability: 'Mar-Vie 10:00-12:00',
-        },
-        {
-            id: 'srv-3',
-            title: 'Mecánica y Termodinámica Automotriz',
-            category: 'Mecánica CLS',
-            provider: 'Juan Abdul',
-            studentId: '4950234888',
-            hours: 2,
-            rating: 4.8,
-            reviews: 9,
-            status: 'Activo',
-            availability: 'Sábados 09:00-13:00',
-        },
-        {
-            id: 'srv-4',
-            title: 'Técnicas Culinarias y Nutrición Estudiantil',
-            category: 'Cocina',
-            provider: 'Valeria Hernandez',
-            studentId: '4950234720',
-            hours: 1,
-            rating: 4.9,
-            reviews: 21,
-            status: 'Pausado',
-            availability: 'Viernes 15:00-17:00',
-        },
-        {
-            id: 'srv-5',
-            title: 'Física Cuántica y Ondulatoria',
-            category: 'Física Cuántica',
-            provider: 'Carlos Mendoza',
-            studentId: '4950234611',
-            hours: 1.5,
-            rating: 4.2,
-            reviews: 6,
-            status: 'Inactivo',
-            availability: 'Previa cita',
-        },
-        {
-            id: 'srv-6',
-            title: 'Álgebra Lineal y Matrices f(x) = 2x - 1',
-            category: 'Álgebra Lin',
-            provider: 'Sofia Navarro',
-            studentId: '4950234599',
-            hours: 1,
-            rating: 4.7,
-            reviews: 11,
-            status: 'Activo',
-            availability: 'Lun-Mié 16:00-18:00',
-        },
-    ]);
+    const servicesList = app?.services || [];
 
-    const handleDeactivateService = (serviceId, title) => {
-        Alert.alert(
-            'Dar de baja servicio ',
-            `¿Deseas dar de baja "${title}"? Se aplicará borrado lógico (estatus: Inactivo) para preservar el historial de transacciones e intercambios previos.`,
-            [
-                { text: 'Cancelar', style: 'cancel' },
-                {
-                    text: 'Confirmar Baja Lógica',
-                    style: 'destructive',
-                    onPress: () => {
-                        setServicesList((prev) =>
-                            prev.map((s) =>
-                                s.id === serviceId ? { ...s, status: 'Inactivo' } : s
-                            )
-                        );
-                        Alert.alert('Éxito ', 'El servicio fue marcado como Inactivo.');
-                    },
-                },
-            ]
-        );
-    };
-
-    const handleTogglePause = (serviceId) => {
-        setServicesList((prev) =>
-            prev.map((s) => {
-                if (s.id === serviceId) {
-                    const nextStatus = s.status === 'Activo' ? 'Pausado' : 'Activo';
-                    return { ...s, status: nextStatus };
-                }
-                return s;
-            })
-        );
+    const confirmDeactivate = () => {
+        if (confirmService && app?.adminDeactivateService) {
+            app.adminDeactivateService(confirmService.id);
+        }
+        setConfirmService(null);
     };
 
     const filteredServices = servicesList.filter((s) => {
         const matchesSearch =
             s.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            s.provider.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            s.providerName.toLowerCase().includes(searchQuery.toLowerCase()) ||
             s.category.toLowerCase().includes(searchQuery.toLowerCase());
 
         if (filterTab === 'activos') return matchesSearch && s.status === 'Activo';
@@ -141,41 +46,13 @@ export const AdminServicesScreen = () => {
             <StatusBar barStyle="dark-content" />
 
             <View style={styles.mainLayout}>
-                {/* Left Sidebar (Matching Page 28) */}
-                <View style={styles.sidebar}>
-                    <View style={styles.sideItem}>
-                        <Text style={styles.sideIcon}>📊</Text>
-                        <Text style={styles.sideLabel}>Dashboard</Text>
-                    </View>
-
-                    <View style={styles.sideItem}>
-                        <Text style={styles.sideIcon}>👥</Text>
-                        <Text style={styles.sideLabel}>Gestión{'\n'}Usuarios</Text>
-                    </View>
-
-                    <View style={[styles.sideItem, styles.sideItemActive]}>
-                        <Text style={styles.sideIcon}>⚙️</Text>
-                        <Text style={[styles.sideLabel, styles.sideLabelActive]}>
-                            GesServ
-                        </Text>
-                    </View>
-
-                    <View style={styles.sideItem}>
-                        <Text style={styles.sideIcon}>📁</Text>
-                        <Text style={styles.sideLabel}>Reportes</Text>
-                    </View>
-
-                    <View style={styles.sideItem}>
-                        <Text style={styles.sideIcon}>⚡</Text>
-                        <Text style={styles.sideLabel}>Transacciones</Text>
-                    </View>
-                </View>
+                <AdminSidebar activeScreen="adminServices" onNavigate={onNavigate} />
 
                 <View style={styles.contentArea}>
                     <View style={styles.topHeader}>
                         <Text style={styles.moduleTitle}>Gestión de Servicios</Text>
                         <Text style={styles.moduleSubtitle}>
-                            Servicios
+                            {servicesList.filter((s) => s.status === 'Activo').length} activos de {servicesList.length} registrados
                         </Text>
                     </View>
 
@@ -221,7 +98,7 @@ export const AdminServicesScreen = () => {
                                     <View style={{ flex: 1 }}>
                                         <Text style={styles.serviceCardTitle}>{item.title}</Text>
                                         <Text style={styles.serviceCardMeta}>
-                                            Por: {item.provider} • ID: {item.studentId}
+                                            Por: {item.providerName} • {item.category}
                                         </Text>
                                     </View>
 
@@ -251,16 +128,27 @@ export const AdminServicesScreen = () => {
                                 </View>
 
                                 <View style={styles.serviceCardDetails}>
-                                    <Text style={styles.detailTag}>⏱ {item.hours}h crédito</Text>
-                                    <Text style={styles.detailTag}>★ {item.rating} ({item.reviews})</Text>
-                                    <Text style={styles.detailTag}>📅 {item.availability}</Text>
+                                    <View style={styles.detailTag}>
+                                        <Lucide name="clock" size={11} color="#475569" />
+                                        <Text style={styles.detailTagText}>{item.creditsCost}h crédito</Text>
+                                    </View>
+                                    <View style={styles.detailTag}>
+                                        <Lucide name="star" size={11} color="#F59E0B" />
+                                        <Text style={styles.detailTagText}>{item.rating} ({item.reviewsCount})</Text>
+                                    </View>
+                                    <View style={styles.detailTag}>
+                                        <Lucide name="calendar" size={11} color="#475569" />
+                                        <Text style={styles.detailTagText}>{item.availability}</Text>
+                                    </View>
                                 </View>
 
                                 <View style={styles.actionsRow}>
                                     {item.status !== 'Inactivo' && (
                                         <TouchableOpacity
                                             style={styles.pauseActionBtn}
-                                            onPress={() => handleTogglePause(item.id)}
+                                            onPress={() =>
+                                                app?.adminToggleServiceStatus && app.adminToggleServiceStatus(item.id)
+                                            }
                                         >
                                             <Text style={styles.pauseActionText}>
                                                 {item.status === 'Activo' ? 'Pausar' : 'Reactivar'}
@@ -271,13 +159,13 @@ export const AdminServicesScreen = () => {
                                     {item.status !== 'Inactivo' ? (
                                         <TouchableOpacity
                                             style={styles.deleteActionBtn}
-                                            onPress={() => handleDeactivateService(item.id, item.title)}
+                                            onPress={() => setConfirmService(item)}
                                         >
-                                            <Text style={styles.deleteActionText}>Dar de Baja </Text>
+                                            <Text style={styles.deleteActionText}>Dar de Baja</Text>
                                         </TouchableOpacity>
                                     ) : (
                                         <Text style={styles.logicalDeletedLabel}>
-                                            Baja  aplicada
+                                            Baja lógica aplicada
                                         </Text>
                                     )}
                                 </View>
@@ -286,6 +174,36 @@ export const AdminServicesScreen = () => {
                     </ScrollView>
                 </View>
             </View>
+
+            <Modal
+                visible={Boolean(confirmService)}
+                transparent
+                animationType="fade"
+                onRequestClose={() => setConfirmService(null)}
+            >
+                <View style={styles.modalBackdrop}>
+                    <View style={styles.modalCard}>
+                        <Text style={styles.modalTitle}>Dar de baja servicio</Text>
+                        <Text style={styles.modalText}>
+                            ¿Deseas dar de baja "{confirmService?.title}"? Se marcará como Inactivo para preservar el historial de intercambios.
+                        </Text>
+                        <View style={styles.modalBtns}>
+                            <TouchableOpacity
+                                style={styles.modalCancelBtn}
+                                onPress={() => setConfirmService(null)}
+                            >
+                                <Text style={styles.modalCancelText}>Cancelar</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={styles.modalConfirmBtn}
+                                onPress={confirmDeactivate}
+                            >
+                                <Text style={styles.modalConfirmText}>Confirmar Baja</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
         </SafeAreaView>
     );
 };
@@ -299,39 +217,6 @@ const styles = StyleSheet.create({
         flex: 1,
         flexDirection: 'row',
     },
-    sidebar: {
-        width: 60,
-        backgroundColor: '#FFFFFF',
-        borderRightWidth: 1,
-        borderColor: '#E2E8F0',
-        paddingVertical: 12,
-        alignItems: 'center',
-        gap: 12,
-    },
-    sideItem: {
-        alignItems: 'center',
-        paddingVertical: 6,
-        width: '100%',
-    },
-    sideItemActive: {
-        backgroundColor: '#F0F9FF',
-        borderLeftWidth: 3,
-        borderLeftColor: '#0084FF',
-    },
-    sideIcon: {
-        fontSize: 18,
-        marginBottom: 2,
-    },
-    sideLabel: {
-        fontSize: 8,
-        color: '#64748B',
-        textAlign: 'center',
-        fontWeight: '500',
-    },
-    sideLabelActive: {
-        color: '#0084FF',
-        fontWeight: '700',
-    },
     contentArea: {
         flex: 1,
         backgroundColor: '#F8FAFC',
@@ -341,7 +226,7 @@ const styles = StyleSheet.create({
         marginBottom: 10,
     },
     moduleTitle: {
-        fontSize: 15,
+        fontSize: 16,
         fontWeight: '800',
         color: '#0F172A',
     },
@@ -356,8 +241,8 @@ const styles = StyleSheet.create({
         backgroundColor: '#FFFFFF',
         borderRadius: 10,
         paddingHorizontal: 12,
-        paddingVertical: 6,
-        fontSize: 11,
+        paddingVertical: 7,
+        fontSize: 12,
         borderWidth: 1,
         borderColor: '#E2E8F0',
     },
@@ -368,7 +253,7 @@ const styles = StyleSheet.create({
     },
     tabButton: {
         paddingHorizontal: 10,
-        paddingVertical: 4,
+        paddingVertical: 5,
         borderRadius: 8,
         backgroundColor: '#FFFFFF',
         borderWidth: 1,
@@ -445,16 +330,22 @@ const styles = StyleSheet.create({
     },
     serviceCardDetails: {
         flexDirection: 'row',
-        gap: 8,
+        flexWrap: 'wrap',
+        gap: 6,
         marginVertical: 8,
     },
     detailTag: {
-        fontSize: 10,
-        color: '#475569',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
         backgroundColor: '#F1F5F9',
         paddingHorizontal: 6,
-        paddingVertical: 2,
+        paddingVertical: 3,
         borderRadius: 4,
+    },
+    detailTagText: {
+        fontSize: 10,
+        color: '#475569',
     },
     actionsRow: {
         flexDirection: 'row',
@@ -465,8 +356,8 @@ const styles = StyleSheet.create({
         paddingTop: 8,
     },
     pauseActionBtn: {
-        paddingHorizontal: 8,
-        paddingVertical: 4,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
         borderRadius: 6,
         backgroundColor: '#F1F5F9',
     },
@@ -476,8 +367,8 @@ const styles = StyleSheet.create({
         color: '#475569',
     },
     deleteActionBtn: {
-        paddingHorizontal: 8,
-        paddingVertical: 4,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
         borderRadius: 6,
         backgroundColor: '#FEE2E2',
     },
@@ -487,9 +378,62 @@ const styles = StyleSheet.create({
         color: '#DC2626',
     },
     logicalDeletedLabel: {
-        fontSize: 9,
+        fontSize: 10,
         color: '#94A3B8',
         fontStyle: 'italic',
+    },
+    modalBackdrop: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 24,
+    },
+    modalCard: {
+        backgroundColor: '#FFFFFF',
+        borderRadius: 18,
+        padding: 20,
+        width: '100%',
+        gap: 12,
+    },
+    modalTitle: {
+        fontSize: 16,
+        fontWeight: '800',
+        color: '#0F172A',
+    },
+    modalText: {
+        fontSize: 12,
+        color: '#475569',
+        lineHeight: 18,
+    },
+    modalBtns: {
+        flexDirection: 'row',
+        gap: 8,
+        marginTop: 4,
+    },
+    modalCancelBtn: {
+        flex: 1,
+        backgroundColor: '#F1F5F9',
+        paddingVertical: 10,
+        borderRadius: 12,
+        alignItems: 'center',
+    },
+    modalCancelText: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#475569',
+    },
+    modalConfirmBtn: {
+        flex: 1,
+        backgroundColor: '#EF4444',
+        paddingVertical: 10,
+        borderRadius: 12,
+        alignItems: 'center',
+    },
+    modalConfirmText: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#FFFFFF',
     },
 });
 

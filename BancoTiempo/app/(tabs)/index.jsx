@@ -8,7 +8,6 @@ export default function HomeTabRoute() {
 
   return (
     <HomeScreen
-      userCredits={8.5}
       onNavigate={(screen) => router.push(getExpoRoute(screen))}
     />
   );

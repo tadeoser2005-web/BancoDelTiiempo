@@ -7,51 +7,108 @@ import {
     SafeAreaView,
     StatusBar,
     ScrollView,
-    Image,
 } from 'react-native';
+import { Lucide } from '@react-native-vector-icons/lucide';
 import { colors } from '../styles/theme.js';
+import { useApp } from '../../components/AppContext.jsx';
 
 export const HomeScreen = ({
-                               userCredits = 8.5,
+                               userCredits,
                                onNavigate,
                            }) => {
+    const app = useApp();
+    const user = app?.currentUser;
+    const credits = userCredits ?? user?.credits ?? 8.5;
+    const firstName = user?.name ? user.name.split(' ')[0] : 'Max';
+    const initials = user?.name
+        ? user.name
+              .split(' ')
+              .slice(0, 2)
+              .map((w) => w[0])
+              .join('')
+              .toUpperCase()
+        : 'MB';
+
+    const recommendedServices = (app?.services || [])
+        .filter((s) => s.status === 'Activo')
+        .slice(0, 3);
+
+    const openService = (serviceId) => {
+        if (app?.setSelectedServiceId) {
+            app.setSelectedServiceId(serviceId);
+        }
+        if (onNavigate) {
+            onNavigate('serviceDetail');
+        }
+    };
+
     return (
         <SafeAreaView style={styles.container}>
             <StatusBar barStyle="dark-content" />
-            <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+            <ScrollView
+                style={styles.scrollView}
+                contentContainerStyle={styles.scrollContent}
+                showsVerticalScrollIndicator={false}
+            >
 
                 <View style={styles.headerRow}>
-                    <Image
-                        source={{}}
-                        style={styles.avatar}
-                    />
-                    <Text style={styles.greeting}>Hola, Max</Text>
+                    <TouchableOpacity
+                        style={styles.headerProfileBtn}
+                        activeOpacity={0.75}
+                        onPress={() => onNavigate && onNavigate('profile')}
+                    >
+                        <View style={styles.avatarCircle}>
+                            <Text style={styles.avatarInitials}>{initials}</Text>
+                        </View>
+                        <View>
+                            <Text style={styles.greeting}>Hola, {firstName}</Text>
+                            {user?.role ? (
+                                <Text style={styles.roleTag}>{user.role} • UPQ</Text>
+                            ) : null}
+                        </View>
+                    </TouchableOpacity>
                 </View>
 
-                <View style={styles.creditsCard}>
+                <TouchableOpacity
+                    style={styles.creditsCard}
+                    activeOpacity={0.9}
+                    onPress={() => onNavigate && onNavigate('credits')}
+                >
                     <Text style={styles.creditsLabel}>Tus créditos</Text>
-                    <Text style={styles.creditsAmount}>{userCredits} h</Text>
-                    <Text style={styles.creditsEquiv}>1 hora = crédito</Text>
-                </View>
+                    <Text style={styles.creditsAmount}>{credits} h</Text>
+                    <Text style={styles.creditsEquiv}>1 hora = 1 crédito</Text>
+                </TouchableOpacity>
 
                 <View style={styles.actionsRow}>
-                    <TouchableOpacity style={styles.actionBtn} onPress={() => onNavigate && onNavigate('explore')}>
+                    <TouchableOpacity
+                        style={styles.actionBtn}
+                        activeOpacity={0.75}
+                        onPress={() => onNavigate && onNavigate('explore')}
+                    >
                         <View style={styles.actionIconBox}>
-                            <Text style={styles.actionIconEmoji}>🔍</Text>
+                            <Lucide name="search" size={22} color="#0284C7" />
                         </View>
                         <Text style={styles.actionLabel}>Explorar</Text>
                     </TouchableOpacity>
 
-                    <TouchableOpacity style={styles.actionBtn} onPress={() => onNavigate && onNavigate('publish')}>
+                    <TouchableOpacity
+                        style={styles.actionBtn}
+                        activeOpacity={0.75}
+                        onPress={() => onNavigate && onNavigate('publish')}
+                    >
                         <View style={styles.actionIconBox}>
-                            <Text style={styles.actionIconEmoji}>✏️</Text>
+                            <Lucide name="square-pen" size={22} color="#0284C7" />
                         </View>
                         <Text style={styles.actionLabel}>Publicar</Text>
                     </TouchableOpacity>
 
-                    <TouchableOpacity style={styles.actionBtn} onPress={() => onNavigate && onNavigate('requests')}>
+                    <TouchableOpacity
+                        style={styles.actionBtn}
+                        activeOpacity={0.75}
+                        onPress={() => onNavigate && onNavigate('requests')}
+                    >
                         <View style={styles.actionIconBox}>
-                            <Text style={styles.actionIconEmoji}>✉️</Text>
+                            <Lucide name="mail" size={22} color="#0284C7" />
                         </View>
                         <Text style={styles.actionLabel}>Mis solicitudes</Text>
                     </TouchableOpacity>
@@ -59,52 +116,49 @@ export const HomeScreen = ({
 
                 <View style={styles.sectionHeader}>
                     <Text style={styles.sectionTitle}>Servicios recomendados</Text>
-                    <Text style={styles.seeAllText}>Ver todos</Text>
+                    <TouchableOpacity activeOpacity={0.7} onPress={() => onNavigate && onNavigate('explore')}>
+                        <Text style={styles.seeAllText}>Ver todos</Text>
+                    </TouchableOpacity>
                 </View>
 
-
-                <TouchableOpacity style={styles.serviceRow} onPress={() => onNavigate && onNavigate('serviceDetail')}>
-                    <Image
-                        source={{ }}//imagen de programacion
-                        style={styles.serviceAvatar}
-                    />
-                    <View style={styles.serviceInfo}>
-                        <Text style={styles.serviceTitle}>Programación</Text>
-                        <View style={styles.ratingRow}>
-                            <Text style={styles.starIcon}>★</Text>
-                            <Text style={styles.ratingText}>4.5</Text>
-                            <Text style={styles.reviewsText}>(13)</Text>
+                {recommendedServices.map((srv) => (
+                    <TouchableOpacity
+                        key={srv.id}
+                        style={styles.serviceRow}
+                        activeOpacity={0.75}
+                        onPress={() => openService(srv.id)}
+                    >
+                        <View style={[styles.serviceAvatarBox, { backgroundColor: srv.bgColor || '#E0F2FE' }]}>
+                            <Lucide
+                                name={srv.iconName || 'book-open'}
+                                size={20}
+                                color={srv.iconColor || (srv.bgColor === '#0F172A' ? '#38BDF8' : '#0284C7')}
+                            />
                         </View>
-                    </View>
-                    <Text style={styles.durationText}>1 hora</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity style={styles.serviceRow} onPress={() => onNavigate && onNavigate('serviceDetail')}>
-                    <Image
-                        source={{ }}//aqui va imagen
-                        style={styles.serviceAvatar}
-                    />
-                    <View style={styles.serviceInfo}>
-                        <Text style={styles.serviceTitle}>Matemáticas</Text>
-                        <View style={styles.ratingRow}>
-                            <Text style={styles.starIcon}>★</Text>
-                            <Text style={styles.ratingText}>4.0</Text>
-                            <Text style={styles.reviewsText}>(15)</Text>
+                        <View style={styles.serviceInfo}>
+                            <Text style={styles.serviceTitle} numberOfLines={1}>
+                                {srv.shortTitle || srv.title}
+                            </Text>
+                            <View style={styles.ratingRow}>
+                                <Lucide name="star" size={12} color="#F59E0B" />
+                                <Text style={styles.ratingText}>{srv.rating}</Text>
+                                <Text style={styles.reviewsText}>({srv.reviewsCount}) • {srv.providerName}</Text>
+                            </View>
                         </View>
-                    </View>
-                    <Text style={styles.durationText}>50 min</Text>
-                </TouchableOpacity>
+                        <Text style={styles.durationText}>{srv.durationLabel}</Text>
+                    </TouchableOpacity>
+                ))}
             </ScrollView>
 
             <View style={styles.bottomTabBar}>
                 <TouchableOpacity style={styles.tabBtn} onPress={() => onNavigate && onNavigate('favorites')}>
-                    <Text style={styles.tabIcon}>♡</Text>
+                    <Lucide name="heart" size={22} color="#94A3B8" />
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.tabBtn} onPress={() => onNavigate && onNavigate('home')}>
-                    <Text style={[styles.tabIcon, styles.activeTabIcon]}>⌂</Text>
+                    <Lucide name="house" size={22} color="#0084FF" />
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.tabBtn} onPress={() => onNavigate && onNavigate('profile')}>
-                    <Text style={styles.tabIcon}>👤</Text>
+                    <Lucide name="user" size={22} color="#94A3B8" />
                 </TouchableOpacity>
             </View>
         </SafeAreaView>
@@ -116,28 +170,50 @@ const styles = StyleSheet.create({
         flex: 1,
         backgroundColor: '#FFFFFF',
     },
+    scrollView: {
+        flex: 1,
+    },
     scrollContent: {
         paddingHorizontal: 20,
         paddingTop: 16,
-        paddingBottom: 80,
+        paddingBottom: 24,
     },
     headerRow: {
         flexDirection: 'row',
         alignItems: 'center',
+        justifyContent: 'space-between',
         marginBottom: 20,
         gap: 12,
     },
-    avatar: {
+    headerProfileBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+    },
+    avatarCircle: {
         width: 44,
         height: 44,
         borderRadius: 22,
+        backgroundColor: '#EFF6FF',
         borderWidth: 2,
-        borderColor: '#E2E8F0',
+        borderColor: '#BFDBFE',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    avatarInitials: {
+        fontSize: 15,
+        fontWeight: '800',
+        color: '#1D4ED8',
     },
     greeting: {
         fontSize: 18,
         fontWeight: '700',
         color: '#1E293B',
+    },
+    roleTag: {
+        fontSize: 11,
+        color: '#64748B',
+        fontWeight: '500',
     },
     creditsCard: {
         backgroundColor: '#5B42F3',
@@ -190,9 +266,6 @@ const styles = StyleSheet.create({
         backgroundColor: '#F0F9FF',
         marginBottom: 8,
     },
-    actionIconEmoji: {
-        fontSize: 24,
-    },
     actionLabel: {
         fontSize: 12,
         color: '#334155',
@@ -222,11 +295,18 @@ const styles = StyleSheet.create({
         borderBottomWidth: 1,
         borderBottomColor: '#F1F5F9',
     },
-    serviceAvatar: {
+    serviceAvatarBox: {
         width: 44,
         height: 44,
         borderRadius: 22,
         marginRight: 14,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+    },
+    serviceEmoji: {
+        fontSize: 20,
     },
     serviceInfo: {
         flex: 1,
@@ -240,17 +320,12 @@ const styles = StyleSheet.create({
     ratingRow: {
         flexDirection: 'row',
         alignItems: 'center',
-    },
-    starIcon: {
-        color: '#F59E0B',
-        fontSize: 13,
-        marginRight: 4,
+        gap: 4,
     },
     ratingText: {
         fontSize: 12,
         fontWeight: '600',
         color: '#334155',
-        marginRight: 4,
     },
     reviewsText: {
         fontSize: 11,
@@ -262,14 +337,10 @@ const styles = StyleSheet.create({
         fontWeight: '500',
     },
     bottomTabBar: {
-        position: 'absolute',
-        bottom: 0,
-        left: 0,
-        right: 0,
         height: 60,
         backgroundColor: '#FFFFFF',
         borderTopWidth: 1,
-        borderTopColor: '#F1F5F9',
+        borderTopColor: '#E2E8F0',
         flexDirection: 'row',
         justifyContent: 'space-around',
         alignItems: 'center',
@@ -277,13 +348,7 @@ const styles = StyleSheet.create({
     tabBtn: {
         padding: 10,
         alignItems: 'center',
-    },
-    tabIcon: {
-        fontSize: 22,
-        color: '#94A3B8',
-    },
-    activeTabIcon: {
-        color: '#0084FF',
+        justifyContent: 'center',
     },
 });
 

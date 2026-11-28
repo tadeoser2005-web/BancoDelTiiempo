@@ -1,8 +1,26 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView, StatusBar } from 'react-native';
 import { colors } from '../styles/theme.js';
+import { useApp } from '../../components/AppContext.jsx';
 
-export const SplashScreen = ({ onNavigate }) => {
+export const SplashScreen = ({ onNavigate, onBack }) => {
+    const app = useApp();
+
+    useEffect(() => {
+        if (app?.currentUser && onNavigate) {
+            onNavigate('home');
+        }
+    }, [app?.currentUser]);
+
+    const handleContinue = () => {
+        if (!onNavigate) return;
+        if (app?.currentUser) {
+            onNavigate('home');
+        } else {
+            onNavigate('login');
+        }
+    };
+
     return (
         <SafeAreaView style={styles.container}>
             <StatusBar barStyle="dark-content" />
@@ -16,7 +34,7 @@ export const SplashScreen = ({ onNavigate }) => {
                     <TouchableOpacity
                         style={styles.button}
                         activeOpacity={0.85}
-                        onPress={() => onNavigate && onNavigate('login')}
+                        onPress={handleContinue}
                     >
                         <Text style={styles.buttonText}>Iniciar Sesión</Text>
                     </TouchableOpacity>
@@ -77,6 +95,16 @@ const styles = StyleSheet.create({
         color: '#FFFFFF',
         fontSize: 16,
         fontWeight: '600',
+    },
+    backMenuBtn: {
+        alignSelf: 'flex-start',
+        paddingVertical: 4,
+        paddingHorizontal: 8,
+    },
+    backMenuText: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#64748B',
     },
 });
 

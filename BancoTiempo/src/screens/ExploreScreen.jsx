@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
     View,
     Text,
@@ -7,92 +7,191 @@ import {
     SafeAreaView,
     StatusBar,
     ScrollView,
+    TextInput,
     Platform,
 } from 'react-native';
+import { Lucide } from '@react-native-vector-icons/lucide';
+import { useApp } from '../../components/AppContext.jsx';
 
 export const ExploreScreen = ({ onNavigate, onBack }) => {
+    const app = useApp();
+    const [searchQuery, setSearchQuery] = useState('');
+    const [selectedCategory, setSelectedCategory] = useState('Todas');
+
+    const userFavorites = app?.currentUser?.favorites || [];
+    const actingUser = app?.actingUser;
+    const allServices = (app?.services || []).filter((s) => s.status === 'Activo');
+    const categoryNames = ['Todas', ...new Set(allServices.map((s) => s.category))];
+
+    const query = searchQuery.trim().toLowerCase();
+    const filtered = allServices.filter((s) => {
+        const matchesCat = selectedCategory === 'Todas' || s.category === selectedCategory;
+        const matchesSearch =
+            !query ||
+            s.title.toLowerCase().includes(query) ||
+            (s.shortTitle || '').toLowerCase().includes(query) ||
+            s.category.toLowerCase().includes(query) ||
+            s.providerName.toLowerCase().includes(query);
+        return matchesCat && matchesSearch;
+    });
+
+    const featured = filtered.filter((s) => s.isFeatured);
+    const available = filtered.filter((s) => !s.isFeatured);
+
+    const openService = (serviceId) => {
+        if (app?.setSelectedServiceId) {
+            app.setSelectedServiceId(serviceId);
+        }
+        if (onNavigate) {
+            onNavigate('serviceDetail');
+        }
+    };
+
+    const renderIllustration = (srv) => {
+        return (
+            <View style={[styles.illustrationBox, { backgroundColor: srv.bgColor || '#EFF6FF' }]}>
+                <Lucide
+                    name={srv.iconName || 'book-open'}
+                    size={32}
+                    color={srv.iconColor || (srv.bgColor === '#0F172A' ? '#38BDF8' : '#0284C7')}
+                />
+            </View>
+        );
+    };
+
+    const renderServiceCard = (srv) => {
+        const isFav = userFavorites.includes(srv.id);
+        return (
+            <View key={srv.id} style={styles.cardItem}>
+                <View style={styles.cardBoxWrap}>
+                    <TouchableOpacity
+                        activeOpacity={0.75}
+                        onPress={() => openService(srv.id)}
+                    >
+                        {renderIllustration(srv)}
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        style={styles.favBadgeBtn}
+                        activeOpacity={0.75}
+                        onPress={() => app?.toggleFavorite && app.toggleFavorite(srv.id)}
+                    >
+                        <Lucide
+                            name="heart"
+                            size={14}
+                            color={isFav ? '#EF4444' : '#64748B'}
+                            fill={isFav ? '#EF4444' : 'none'}
+                        />
+                    </TouchableOpacity>
+                </View>
+                <TouchableOpacity onPress={() => openService(srv.id)} activeOpacity={0.75}>
+                    <Text style={styles.serviceName} numberOfLines={1}>
+                        {srv.shortTitle || srv.title}
+                    </Text>
+                    <Text style={styles.requestsCount}>
+                        {srv.solicitudesCount} {srv.solicitudesCount === 1 ? 'Solicitud' : 'Solicitudes'}
+                    </Text>
+                </TouchableOpacity>
+            </View>
+        );
+    };
+
     return (
         <SafeAreaView style={styles.container}>
             <StatusBar barStyle="dark-content" />
             <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-                <View style={styles.headerRow}>
-                    <TouchableOpacity onPress={onBack} disabled={!onBack}>
-                        <Text style={styles.backChevron}>‹</Text>
-                    </TouchableOpacity>
+                <TouchableOpacity style={styles.headerRow} activeOpacity={0.7} onPress={() => onBack && onBack()}>
+                    <Lucide name="chevron-left" size={24} color="#1E293B" />
                     <Text style={styles.headerTitle}>Explorar</Text>
+                </TouchableOpacity>
+
+                {/* RF-79: Banner cuando el Admin solicita en nombre de otro usuario */}
+                {actingUser ? (
+                    <View style={styles.behalfBanner}>
+                        <View style={{ flex: 1 }}>
+                            <Text style={styles.behalfTitle}>
+                                Solicitando en nombre de: {actingUser.name}
+                            </Text>
+                            <Text style={styles.behalfSub}>
+                                Saldo disponible: {actingUser.credits} créditos • Selecciona un servicio
+                            </Text>
+                        </View>
+                        <TouchableOpacity
+                            style={styles.behalfCancelBtn}
+                            onPress={() => app?.setActingOnBehalfOfUserId(null)}
+                        >
+                            <Text style={styles.behalfCancelText}>Cancelar</Text>
+                        </TouchableOpacity>
+                    </View>
+                ) : null}
+
+                {/* RF-26: Barra de búsqueda por palabra clave */}
+                <View style={styles.searchWrap}>
+                    <Lucide name="search" size={16} color="#94A3B8" />
+                    <TextInput
+                        style={styles.searchInput}
+                        placeholder="Buscar servicio, categoría o alumno..."
+                        placeholderTextColor="#94A3B8"
+                        value={searchQuery}
+                        onChangeText={setSearchQuery}
+                    />
+                    {searchQuery ? (
+                        <TouchableOpacity onPress={() => setSearchQuery('')}>
+                            <Lucide name="x" size={16} color="#94A3B8" />
+                        </TouchableOpacity>
+                    ) : null}
                 </View>
 
-                <Text style={styles.sectionHeading}>Servicios destacados</Text>
-                <View style={styles.gridRow}>
-                    <TouchableOpacity style={styles.cardItem} onPress={() => onNavigate && onNavigate('serviceDetail')}>
-                        <View style={[styles.illustrationBox, { backgroundColor: '#E0F2FE' }]}>
-                            <View style={styles.phoneCalcMock}>
-                                <View style={styles.phoneScreenMock} />
-                                <View style={styles.keypadMock}>
-                                    <View style={styles.keyRow}>
-                                        <View style={styles.keyDot} /><View style={styles.keyDot} /><View style={styles.keyDot} />
-                                    </View>
-                                    <View style={styles.keyRow}>
-                                        <View style={styles.keyDot} /><View style={styles.keyDot} /><View style={styles.keyDot} />
-                                    </View>
+                {/* Filtros por categoría */}
+                <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.catFilterRow}
+                >
+                    {categoryNames.map((cat) => {
+                        const active = selectedCategory === cat;
+                        return (
+                            <TouchableOpacity
+                                key={cat}
+                                style={[styles.catChip, active && styles.catChipActive]}
+                                onPress={() => setSelectedCategory(cat)}
+                            >
+                                <Text style={[styles.catChipText, active && styles.catChipTextActive]}>
+                                    {cat}
+                                </Text>
+                            </TouchableOpacity>
+                        );
+                    })}
+                </ScrollView>
+
+                {filtered.length === 0 ? (
+                    <View style={styles.emptyBox}>
+                        <Text style={styles.emptyText}>
+                            No se encontraron servicios activos para tu búsqueda.
+                        </Text>
+                    </View>
+                ) : (
+                    <>
+                        {featured.length > 0 ? (
+                            <>
+                                <Text style={styles.sectionHeading}>Servicios destacados</Text>
+                                <View style={styles.gridWrap}>
+                                    {featured.map(renderServiceCard)}
                                 </View>
-                            </View>
-                        </View>
-                        <Text style={styles.serviceName}>Matemáticas</Text>
-                        <Text style={styles.requestsCount}>2 Solicitudes</Text>
-                    </TouchableOpacity>
+                            </>
+                        ) : null}
 
-                    <TouchableOpacity style={styles.cardItem} onPress={() => onNavigate && onNavigate('serviceDetail')}>
-                        <View style={[styles.illustrationBox, { backgroundColor: '#0F172A' }]}>
-                            <View style={styles.codeWindowMock}>
-                                <Text style={styles.codeBrackets}>&lt;/&gt;</Text>
-                            </View>
-                        </View>
-                        <Text style={styles.serviceName}>Programación</Text>
-                        <Text style={styles.requestsCount}>3 Solicitudes</Text>
-                    </TouchableOpacity>
-
-                    <TouchableOpacity style={styles.cardItem} onPress={() => onNavigate && onNavigate('serviceDetail')}>
-                        <View style={[styles.illustrationBox, { backgroundColor: '#FEF2F2' }]}>
-                            <View style={styles.pistonPill} />
-                            <View style={styles.pistonRod} />
-                            <View style={styles.pistonCrank} />
-                        </View>
-                        <Text style={styles.serviceName}>Mécanica CLS</Text>
-                        <Text style={styles.requestsCount}>4 Solicitudes</Text>
-                    </TouchableOpacity>
-                </View>
-
-                <Text style={[styles.sectionHeading, { marginTop: 24 }]}>Servicios disponibles</Text>
-                <View style={styles.gridRow}>
-                    <TouchableOpacity style={styles.cardItem} onPress={() => onNavigate && onNavigate('serviceDetail')}>
-                        <View style={[styles.illustrationBox, { backgroundColor: '#FEF3C7' }]}>
-                            <Text style={{ fontSize: 32 }}>👨‍🍳</Text>
-                        </View>
-                        <Text style={styles.serviceName}>Cocina</Text>
-                        <Text style={styles.requestsCount}>3 Solicitudes</Text>
-                    </TouchableOpacity>
-
-                    <View style={styles.cardItem}>
-                        <View style={[styles.illustrationBox, { backgroundColor: '#F3E8FF' }]}>
-                            <Text style={{ fontSize: 32 }}>⚛️</Text>
-                        </View>
-                        <Text style={styles.serviceName}>Física Cuántica</Text>
-                        <Text style={styles.requestsCount}>2 Solicitudes</Text>
-                    </View>
-
-                    {/* Card 6: Álgebra Lin */}
-                    <View style={styles.cardItem}>
-                        <View style={[styles.illustrationBox, { backgroundColor: '#EFF6FF' }]}>
-                            <Text style={styles.mathEquation}>f(x) = 2x - 1</Text>
-                            <View style={styles.graphAxisX} />
-                            <View style={styles.graphAxisY} />
-                            <View style={styles.graphLineSlope} />
-                        </View>
-                        <Text style={styles.serviceName}>Álgebra Lin</Text>
-                        <Text style={styles.requestsCount}>1 Solicitud</Text>
-                    </View>
-                </View>
+                        {available.length > 0 ? (
+                            <>
+                                <Text style={[styles.sectionHeading, { marginTop: 20 }]}>
+                                    Servicios disponibles
+                                </Text>
+                                <View style={styles.gridWrap}>
+                                    {available.map(renderServiceCard)}
+                                </View>
+                            </>
+                        ) : null}
+                    </>
+                )}
             </ScrollView>
         </SafeAreaView>
     );
@@ -111,35 +210,118 @@ const styles = StyleSheet.create({
     headerRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginBottom: 20,
-    },
-    backChevron: {
-        fontSize: 32,
-        color: '#1E293B',
-        marginRight: 8,
-        fontWeight: '300',
-        marginTop: -4,
+        gap: 6,
+        marginBottom: 14,
     },
     headerTitle: {
         fontSize: 20,
         fontWeight: '700',
         color: '#1E293B',
     },
+    behalfBanner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#EEF2FF',
+        borderWidth: 1,
+        borderColor: '#C7D2FE',
+        borderRadius: 12,
+        padding: 10,
+        marginBottom: 12,
+        gap: 8,
+    },
+    behalfTitle: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#3730A3',
+    },
+    behalfSub: {
+        fontSize: 10,
+        color: '#4F46E5',
+        marginTop: 1,
+    },
+    behalfCancelBtn: {
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: '#C7D2FE',
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 8,
+    },
+    behalfCancelText: {
+        fontSize: 10,
+        fontWeight: '700',
+        color: '#4338CA',
+    },
+    searchWrap: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#F8FAFC',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        borderRadius: 14,
+        paddingHorizontal: 12,
+        height: 40,
+        marginBottom: 10,
+        gap: 8,
+    },
+    searchGlyph: {
+        fontSize: 13,
+    },
+    searchInput: {
+        flex: 1,
+        fontSize: 13,
+        color: '#0F172A',
+    },
+    clearText: {
+        fontSize: 12,
+        color: '#94A3B8',
+        fontWeight: '700',
+    },
+    catFilterRow: {
+        gap: 6,
+        paddingBottom: 14,
+    },
+    catChip: {
+        backgroundColor: '#F1F5F9',
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 14,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+    },
+    catChipActive: {
+        backgroundColor: '#0084FF',
+        borderColor: '#0084FF',
+    },
+    catChipText: {
+        fontSize: 11,
+        fontWeight: '600',
+        color: '#475569',
+    },
+    catChipTextActive: {
+        color: '#FFFFFF',
+        fontWeight: '700',
+    },
     sectionHeading: {
         fontSize: 14,
         fontWeight: '700',
         color: '#334155',
-        marginBottom: 14,
+        marginBottom: 12,
         marginLeft: 4,
     },
-    gridRow: {
+    gridWrap: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
-        gap: 8,
+        flexWrap: 'wrap',
+        gap: 10,
     },
     cardItem: {
-        flex: 1,
+        width: '31%',
         alignItems: 'center',
+        marginBottom: 8,
+    },
+    cardBoxWrap: {
+        width: '100%',
+        position: 'relative',
     },
     illustrationBox: {
         width: '100%',
@@ -147,11 +329,29 @@ const styles = StyleSheet.create({
         borderRadius: 12,
         alignItems: 'center',
         justifyContent: 'center',
-        marginBottom: 8,
+        marginBottom: 6,
         overflow: 'hidden',
         position: 'relative',
         borderWidth: 1,
         borderColor: '#F1F5F9',
+    },
+    favBadgeBtn: {
+        position: 'absolute',
+        top: 5,
+        right: 5,
+        width: 24,
+        height: 24,
+        borderRadius: 12,
+        backgroundColor: 'rgba(255,255,255,0.9)',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    favBadgeIcon: {
+        fontSize: 14,
+        color: '#64748B',
+    },
+    favBadgeActive: {
+        color: '#EF4444',
     },
     serviceName: {
         fontSize: 11,
@@ -163,6 +363,15 @@ const styles = StyleSheet.create({
     requestsCount: {
         fontSize: 10,
         color: '#94A3B8',
+        textAlign: 'center',
+    },
+    emptyBox: {
+        paddingVertical: 32,
+        alignItems: 'center',
+    },
+    emptyText: {
+        fontSize: 13,
+        color: '#64748B',
         textAlign: 'center',
     },
     phoneCalcMock: {

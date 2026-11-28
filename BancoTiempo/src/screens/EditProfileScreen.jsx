@@ -7,39 +7,45 @@ import {
     SafeAreaView,
     StatusBar,
     ScrollView,
-    Image,
     TextInput,
     Alert,
+    Platform,
 } from 'react-native';
-
-const AVATAR_OPTIONS = [
-];//aqui pondremos opciones de imagenes para q se pongan de perfil
+import { Lucide } from '@react-native-vector-icons/lucide';
+import { useApp } from '../../components/AppContext.jsx';
 
 export const EditProfileScreen = ({
                                       onSaveProfile,
                                       onBack,
                                   }) => {
-    const [fullName, setFullName] = useState('Juan Ramirez');
-    const [email, setEmail] = useState('juan.ramirez@upq.edu.mx');
-    const [career, setCareer] = useState('Ing. en Tecnologías de la Información');
-    const [semester, setSemester] = useState('7mo Cuatrimestre');
-    const [phone, setPhone] = useState('442 384 9201');
-    const [bio, setBio] = useState('Estudiante de ingeniería apasionado por el desarrollo de software y las matemáticas.');
-    const [avatar, setAvatar] = useState(AVATAR_OPTIONS[0]);
+    const app = useApp();
+    const user = app?.currentUser;
 
-    const [skills, setSkills] = useState([
-        'Programación',
-        'Matemáticas',
-        'Física cuántica',
-        'Álgebra Lineal',
-    ]);
+    const [fullName, setFullName] = useState(user?.name || 'Max Barreto');
+    const [email, setEmail] = useState(user?.email || 'max@vaictam.upq.mx');
+    const [career, setCareer] = useState(user?.career || 'Ing. en Tecnologías de la Información');
+    const [semester, setSemester] = useState(user?.semester || '7mo Cuatrimestre');
+    const [phone, setPhone] = useState(user?.phone || '442 384 9201');
+    const [bio, setBio] = useState(
+        user?.bio || 'Estudiante de ingeniería apasionado por el desarrollo de software y las matemáticas.'
+    );
+    const [skills, setSkills] = useState(
+        user?.skills || ['Programación', 'Matemáticas', 'React Native', 'Álgebra Lineal']
+    );
     const [newSkill, setNewSkill] = useState('');
+
+    const initials = fullName
+        .split(' ')
+        .slice(0, 2)
+        .map((w) => w[0])
+        .join('')
+        .toUpperCase() || 'UP';
 
     const handleAddSkill = () => {
         const trimmed = newSkill.trim();
         if (!trimmed) return;
         if (skills.includes(trimmed)) {
-            Alert.alert('Aviso', 'Esta habilidad ya se encuentra en tu lista.');
+            if (Platform.OS !== 'web') Alert.alert('Aviso', 'Esta habilidad ya se encuentra en tu lista.');
             return;
         }
         setSkills([...skills, trimmed]);
@@ -52,30 +58,35 @@ export const EditProfileScreen = ({
 
     const handleSave = () => {
         if (!fullName.trim()) {
-            Alert.alert('Error', 'El nombre completo es obligatorio.');
+            if (Platform.OS !== 'web') Alert.alert('Error', 'El nombre completo es obligatorio.');
             return;
         }
         if (!email.includes('@')) {
-            Alert.alert('Error', 'Ingresa un correo electrónico válido con @.');
+            if (Platform.OS !== 'web') Alert.alert('Error', 'Ingresa un correo electrónico válido con @.');
             return;
         }
 
         const updatedProfile = {
-            fullName,
-            email,
-            career,
-            semester,
-            phone,
-            bio,
-            avatar,
+            fullName: fullName.trim(),
+            email: email.trim(),
+            career: career.trim(),
+            semester: semester.trim(),
+            phone: phone.trim(),
+            bio: bio.trim(),
             skills,
         };
 
+        if (app?.updateProfile) {
+            app.updateProfile(updatedProfile);
+        }
         if (onSaveProfile) {
             onSaveProfile(updatedProfile);
         }
 
-        Alert.alert('¡Perfil Actualizado!', 'Tus cambios han sido guardados exitosamente.');
+        if (Platform.OS !== 'web') Alert.alert('¡Perfil Actualizado!', 'Tus cambios han sido guardados exitosamente.');
+        if (onBack) {
+            onBack();
+        }
     };
 
     return (
@@ -83,8 +94,8 @@ export const EditProfileScreen = ({
             <StatusBar barStyle="dark-content" />
 
             <View style={styles.headerRow}>
-                <TouchableOpacity style={styles.backBtn} onPress={onBack} disabled={!onBack}>
-                    <Text style={styles.backChevron}>‹</Text>
+                <TouchableOpacity style={styles.backBtn} activeOpacity={0.7} onPress={() => onBack && onBack()}>
+                    <Lucide name="chevron-left" size={24} color="#1E293B" />
                     <Text style={styles.headerTitle}>Editar perfil</Text>
                 </TouchableOpacity>
 
@@ -98,21 +109,8 @@ export const EditProfileScreen = ({
                 showsVerticalScrollIndicator={false}
             >
                 <View style={styles.avatarSection}>
-                    <Image source={{ uri: avatar }} style={styles.avatarPreview} />
-                    <Text style={styles.avatarHelpText}>Selecciona tu foto de perfil:</Text>
-                    <View style={styles.avatarPickerRow}>
-                        {AVATAR_OPTIONS.map((uri, idx) => (
-                            <TouchableOpacity
-                                key={idx}
-                                onPress={() => setAvatar(uri)}
-                                style={[
-                                    styles.avatarChoice,
-                                    avatar === uri && styles.avatarChoiceSelected,
-                                ]}
-                            >
-                                <Image source={{ uri }} style={styles.avatarChoiceImg} />
-                            </TouchableOpacity>
-                        ))}
+                    <View style={styles.avatarCircle}>
+                        <Text style={styles.avatarInitials}>{initials}</Text>
                     </View>
                 </View>
 
@@ -167,7 +165,7 @@ export const EditProfileScreen = ({
                         </View>
                     </View>
 
-                    <Text style={styles.inputLabel}> Presentación</Text>
+                    <Text style={styles.inputLabel}>Presentación</Text>
                     <TextInput
                         style={[styles.textInput, styles.textArea]}
                         value={bio}
@@ -189,7 +187,7 @@ export const EditProfileScreen = ({
                             style={styles.addSkillInput}
                             value={newSkill}
                             onChangeText={setNewSkill}
-                            placeholder="Nueva habilidad "
+                            placeholder="Nueva habilidad"
                         />
                         <TouchableOpacity
                             style={styles.addSkillBtn}
@@ -207,7 +205,7 @@ export const EditProfileScreen = ({
                                     style={styles.removeSkillBtn}
                                     onPress={() => handleRemoveSkill(skill)}
                                 >
-                                    <Text style={styles.removeSkillText}>✕</Text>
+                                    <Lucide name="x" size={10} color="#1E40AF" />
                                 </TouchableOpacity>
                             </View>
                         ))}
@@ -226,6 +224,7 @@ export const EditProfileScreen = ({
                     <TouchableOpacity
                         style={styles.cancelButton}
                         activeOpacity={0.85}
+                        onPress={() => onBack && onBack()}
                     >
                         <Text style={styles.cancelButtonText}>Cancelar</Text>
                     </TouchableOpacity>
@@ -252,13 +251,7 @@ const styles = StyleSheet.create({
     backBtn: {
         flexDirection: 'row',
         alignItems: 'center',
-    },
-    backChevron: {
-        fontSize: 32,
-        color: '#1E293B',
-        marginRight: 6,
-        fontWeight: '300',
-        marginTop: -4,
+        gap: 6,
     },
     headerTitle: {
         fontSize: 18,
@@ -283,40 +276,22 @@ const styles = StyleSheet.create({
     },
     avatarSection: {
         alignItems: 'center',
-        marginBottom: 20,
+        marginBottom: 16,
     },
-    avatarPreview: {
-        width: 84,
-        height: 84,
-        borderRadius: 42,
+    avatarCircle: {
+        width: 80,
+        height: 80,
+        borderRadius: 40,
+        backgroundColor: '#EFF6FF',
         borderWidth: 3,
         borderColor: '#0084FF',
-        marginBottom: 10,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
-    avatarHelpText: {
-        fontSize: 12,
-        color: '#64748B',
-        marginBottom: 8,
-        fontWeight: '500',
-    },
-    avatarPickerRow: {
-        flexDirection: 'row',
-        gap: 8,
-    },
-    avatarChoice: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
-        borderWidth: 2,
-        borderColor: 'transparent',
-        overflow: 'hidden',
-    },
-    avatarChoiceSelected: {
-        borderColor: '#0084FF',
-    },
-    avatarChoiceImg: {
-        width: '100%',
-        height: '100%',
+    avatarInitials: {
+        fontSize: 24,
+        fontWeight: '800',
+        color: '#1D4ED8',
     },
     formSection: {
         backgroundColor: '#F8FAFC',
@@ -434,9 +409,6 @@ const styles = StyleSheet.create({
         borderRadius: 16,
         alignItems: 'center',
         justifyContent: 'center',
-        shadowColor: '#0084FF',
-        shadowOpacity: 0.25,
-        shadowRadius: 6,
     },
     saveButtonText: {
         color: '#FFFFFF',

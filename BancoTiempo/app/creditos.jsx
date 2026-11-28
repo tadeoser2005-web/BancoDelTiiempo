@@ -8,7 +8,6 @@ export default function CreditsRoute() {
 
   return (
     <CreditsScreen
-      credits={8.5}
       onNavigate={(screen) => router.push(getExpoRoute(screen))}
       onBack={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
     />

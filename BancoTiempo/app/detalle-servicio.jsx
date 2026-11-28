@@ -8,7 +8,6 @@ export default function ServiceDetailRoute() {
 
   return (
     <ServiceDetailScreen
-      userCredits={8.5}
       onNavigate={(screen) => router.push(getExpoRoute(screen))}
       onBack={() => (router.canGoBack() ? router.back() : router.replace('/explorar'))}
     />

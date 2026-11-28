@@ -7,33 +7,77 @@ import {
     SafeAreaView,
     StatusBar,
     ScrollView,
-    Image,
     TextInput,
     Alert,
+    Platform,
 } from 'react-native';
+import { Lucide } from '@react-native-vector-icons/lucide';
+import { useApp } from '../../components/AppContext.jsx';
 
 export const ServiceDetailScreen = ({
-                                        userCredits = 8.5,
+                                        userCredits,
+                                        onNavigate,
                                         onBack,
                                     }) => {
-    const [isFavorite, setIsFavorite] = useState(false);
+    const app = useApp();
+    const service =
+        (app?.services || []).find((s) => s.id === app?.selectedServiceId) ||
+        (app?.services || [])[0];
+
+    const requester = app?.actingUser || app?.currentUser;
+    const effectiveCredits = userCredits ?? requester?.credits ?? 8.5;
+    const isFavorite = (app?.currentUser?.favorites || []).includes(service?.id);
+
     const [selectedDate, setSelectedDate] = useState('06/11/2026');
     const [selectedTime, setSelectedTime] = useState('14:00 - 15:00');
-    const [message, setMessage] = useState('Hola, me gustaría agendar una asesoría para repasar algoritmos.');
+    const [message, setMessage] = useState('Hola, me gustaría agendar una asesoría para repasar el tema.');
+    const [feedbackMsg, setFeedbackMsg] = useState('');
+    const [errorMsg, setErrorMsg] = useState('');
+
+    if (!service) return null;
+
+    const providerInitials = (service.providerName || 'UP')
+        .split(' ')
+        .slice(0, 2)
+        .map((w) => w[0])
+        .join('')
+        .toUpperCase();
 
     const handleRequestService = () => {
-        if (userCredits < 1.0) {
-            Alert.alert(
-                'Créditos Insuficientes ',
-                'No cuentas con créditos de tiempo suficientes para solicitar este servicio. Realiza un intercambio previo para ganar horas.'
-            );
+        if (!selectedDate.trim() || !selectedTime.trim()) {
+            const err = 'Por favor indica fecha y horario tentativo.';
+            setErrorMsg(err);
             return;
         }
 
-        Alert.alert(
-            '¡Solicitud Enviada! ',
-            'Tu solicitud ha sido enviada al prestador del servicio. Se ha congelado temporalmente 1.0 crédito de tu cuenta hasta que la solicitud sea aceptada o rechazada.'
-        );
+        if (app?.createRequest) {
+            const res = app.createRequest({
+                serviceId: service.id,
+                date: selectedDate,
+                time: selectedTime,
+                message,
+            });
+            if (!res.ok) {
+                setErrorMsg(res.error);
+                setFeedbackMsg('');
+                if (Platform.OS !== 'web') Alert.alert('No se pudo solicitar', res.error);
+                return;
+            }
+            setErrorMsg('');
+            const successTxt = `Solicitud enviada. Se retuvieron ${service.creditsCost} crédito(s) de ${res.requester.name}.`;
+            setFeedbackMsg(successTxt);
+            if (Platform.OS !== 'web') Alert.alert('¡Solicitud Enviada!', successTxt);
+            setTimeout(() => {
+                if (onNavigate) onNavigate('requests');
+            }, 600);
+            return;
+        }
+
+        if (effectiveCredits < service.creditsCost) {
+            Alert.alert('Créditos Insuficientes', 'No cuentas con créditos suficientes.');
+            return;
+        }
+        if (onNavigate) onNavigate('requests');
     };
 
     return (
@@ -41,18 +85,21 @@ export const ServiceDetailScreen = ({
             <StatusBar barStyle="dark-content" />
 
             <View style={styles.header}>
-                <TouchableOpacity style={styles.backBtn} onPress={onBack} disabled={!onBack}>
-                    <Text style={styles.backArrow}>‹</Text>
+                <TouchableOpacity style={styles.backBtn} activeOpacity={0.7} onPress={() => onBack && onBack()}>
+                    <Lucide name="chevron-left" size={24} color="#0F172A" />
                     <Text style={styles.headerTitle}>Detalle del Servicio</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
                     style={styles.favBtn}
-                    onPress={() => setIsFavorite(!isFavorite)}
+                    onPress={() => app?.toggleFavorite && app.toggleFavorite(service.id)}
                 >
-                    <Text style={[styles.favIcon, isFavorite && styles.favIconActive]}>
-                        {isFavorite ? '♥' : '♡'}
-                    </Text>
+                    <Lucide
+                        name="heart"
+                        size={19}
+                        color={isFavorite ? '#EF4444' : '#64748B'}
+                        fill={isFavorite ? '#EF4444' : 'none'}
+                    />
                 </TouchableOpacity>
             </View>
 
@@ -61,21 +108,35 @@ export const ServiceDetailScreen = ({
                 contentContainerStyle={styles.scrollContent}
                 showsVerticalScrollIndicator={false}
             >
+                {app?.actingUser ? (
+                    <View style={styles.behalfBanner}>
+                        <Text style={styles.behalfText}>
+                            Admin solicitando en nombre de: {app.actingUser.name} (Saldo: {app.actingUser.credits} h)
+                        </Text>
+                    </View>
+                ) : null}
+
+                {errorMsg ? <Text style={styles.errorBanner}>{errorMsg}</Text> : null}
+                {feedbackMsg ? <Text style={styles.successBanner}>{feedbackMsg}</Text> : null}
+
                 <View style={styles.heroCard}>
-                    <View style={styles.heroIconBox}>
-                        <Text style={styles.heroCodeSymbol}>&lt;/&gt;</Text>
+                    <View style={[styles.heroIconBox, { backgroundColor: service.bgColor || '#0F172A' }]}>
+                        <Lucide
+                            name={service.iconName || 'book-open'}
+                            size={34}
+                            color={service.iconColor || (service.bgColor === '#0F172A' ? '#38BDF8' : '#0284C7')}
+                        />
                     </View>
                     <View style={styles.categoryBadge}>
-                        <Text style={styles.categoryText}>Programación & Algoritmos</Text>
+                        <Text style={styles.categoryText}>{service.category}</Text>
                     </View>
-                    <Text style={styles.serviceTitle}>
-                        Asesoría en Estructuras de Datos y Programación
-                    </Text>
+                    <Text style={styles.serviceTitle}>{service.title}</Text>
                     <View style={styles.ratingRow}>
-                        <Text style={styles.starText}>★ 4.5</Text>
-                        <Text style={styles.ratingCount}>(13 alumnos calificados)</Text>
+                        <Lucide name="star" size={14} color="#F59E0B" fill="#F59E0B" />
+                        <Text style={styles.starText}>{service.rating}</Text>
+                        <Text style={styles.ratingCount}>({service.reviewsCount} calificaciones)</Text>
                         <View style={styles.dotSeparator} />
-                        <Text style={styles.demandText}>3 solicitudes activas</Text>
+                        <Text style={styles.demandText}>{service.solicitudesCount} solicitudes</Text>
                     </View>
                 </View>
 
@@ -83,19 +144,16 @@ export const ServiceDetailScreen = ({
                 <View style={styles.sectionCard}>
                     <Text style={styles.sectionHeader}>Prestador del Servicio</Text>
                     <View style={styles.providerRow}>
-                        <Image
-                            source={{
-
-                            }}
-                            style={styles.providerAvatar}
-                        />
+                        <View style={styles.providerAvatarCircle}>
+                            <Text style={styles.providerInitials}>{providerInitials}</Text>
+                        </View>
                         <View style={styles.providerInfo}>
-                            <Text style={styles.providerName}>Ramiro Ramirez</Text>
+                            <Text style={styles.providerName}>{service.providerName}</Text>
                             <Text style={styles.providerSchool}>
-                                UPQ • Ing. en Tecnologías de la Información
+                                UPQ • {service.providerCareer}
                             </Text>
                             <Text style={styles.providerMeta}>
-                                Miembro desde: 01/08/25 • Nivel: 7mo Cuatrimestre
+                                Miembro desde: {service.providerMemberSince}
                             </Text>
                         </View>
                     </View>
@@ -104,19 +162,19 @@ export const ServiceDetailScreen = ({
                 <View style={styles.infoGrid}>
                     <View style={styles.infoCol}>
                         <Text style={styles.infoLabel}>Valor del Servicio</Text>
-                        <Text style={styles.infoHighlight}>1.0 crédito = 1 hora</Text>
+                        <Text style={styles.infoHighlight}>
+                            {service.creditsCost} crédito{service.creditsCost !== 1 ? 's' : ''} = {service.durationLabel}
+                        </Text>
                     </View>
                     <View style={styles.infoCol}>
                         <Text style={styles.infoLabel}>Disponibilidad</Text>
+                        <Text style={styles.infoSub}>{service.availability}</Text>
                     </View>
                 </View>
 
                 <View style={styles.sectionCard}>
                     <Text style={styles.sectionHeader}>Descripción</Text>
-                    <Text style={styles.descriptionText}>
-                        Asesoría personalizada para estudiantes de la UPQ. Revisión de ejercicios en Java, Python y C++.
-                        Explicación paso a paso de apuntadores, listas enlazadas, árboles binarios, recursividad y preparación para exámenes del parcial.
-                    </Text>
+                    <Text style={styles.descriptionText}>{service.description}</Text>
                 </View>
 
                 <View style={styles.sectionCard}>
@@ -150,17 +208,19 @@ export const ServiceDetailScreen = ({
                 </View>
 
                 <View style={styles.rulesCallout}>
-                    <Text style={styles.rulesCalloutTitle}> Protección de Créditos :</Text>
+                    <Text style={styles.rulesCalloutTitle}>Protección de Créditos:</Text>
                     <Text style={styles.rulesCalloutText}>
-                        Al presionar "Solicitar Servicio", el sistema retendrá 1 crédito en garantía. No se transferirá al prestador hasta que la sesión sea completada exitosamente.
+                        Al presionar "Solicitar Servicio", el sistema retendrá {service.creditsCost} crédito(s) en garantía. No se transferirán al prestador hasta que la sesión sea completada.
                     </Text>
                 </View>
             </ScrollView>
 
             <View style={styles.bottomBar}>
                 <View style={styles.bottomCreditInfo}>
-                    <Text style={styles.bottomCreditLabel}>Tu saldo actual:</Text>
-                    <Text style={styles.bottomCreditValue}>{userCredits} h</Text>
+                    <Text style={styles.bottomCreditLabel}>
+                        {app?.actingUser ? 'Saldo usuario:' : 'Tu saldo actual:'}
+                    </Text>
+                    <Text style={styles.bottomCreditValue}>{effectiveCredits} h</Text>
                 </View>
 
                 <TouchableOpacity
@@ -229,6 +289,40 @@ const styles = StyleSheet.create({
         padding: 16,
         paddingBottom: 24,
     },
+    behalfBanner: {
+        backgroundColor: '#EEF2FF',
+        borderWidth: 1,
+        borderColor: '#C7D2FE',
+        padding: 10,
+        borderRadius: 12,
+        marginBottom: 12,
+    },
+    behalfText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#3730A3',
+        textAlign: 'center',
+    },
+    errorBanner: {
+        backgroundColor: '#FEE2E2',
+        color: '#DC2626',
+        padding: 10,
+        borderRadius: 12,
+        fontSize: 12,
+        fontWeight: '600',
+        marginBottom: 12,
+        textAlign: 'center',
+    },
+    successBanner: {
+        backgroundColor: '#DCFCE7',
+        color: '#15803D',
+        padding: 10,
+        borderRadius: 12,
+        fontSize: 12,
+        fontWeight: '600',
+        marginBottom: 12,
+        textAlign: 'center',
+    },
     heroCard: {
         backgroundColor: '#F8FAFC',
         borderRadius: 20,
@@ -242,19 +336,14 @@ const styles = StyleSheet.create({
         width: 72,
         height: 72,
         borderRadius: 20,
-        backgroundColor: '#0F172A',
         alignItems: 'center',
         justifyContent: 'center',
         marginBottom: 12,
-        shadowColor: '#000',
-        shadowOpacity: 0.1,
-        shadowRadius: 8,
     },
     heroCodeSymbol: {
         fontSize: 28,
         color: '#38BDF8',
         fontWeight: '800',
-        letterSpacing: -1,
     },
     categoryBadge: {
         backgroundColor: '#EFF6FF',
@@ -309,9 +398,6 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderColor: '#F1F5F9',
         marginBottom: 14,
-        shadowColor: '#000',
-        shadowOpacity: 0.02,
-        shadowRadius: 4,
     },
     sectionHeader: {
         fontSize: 14,
@@ -324,11 +410,20 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         gap: 12,
     },
-    providerAvatar: {
+    providerAvatarCircle: {
         width: 48,
         height: 48,
         borderRadius: 24,
-        backgroundColor: '#E2E8F0',
+        backgroundColor: '#EFF6FF',
+        borderWidth: 1,
+        borderColor: '#BFDBFE',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    providerInitials: {
+        fontSize: 15,
+        fontWeight: '800',
+        color: '#1D4ED8',
     },
     providerInfo: {
         flex: 1,
@@ -369,16 +464,18 @@ const styles = StyleSheet.create({
         textTransform: 'uppercase',
     },
     infoHighlight: {
-        fontSize: 14,
+        fontSize: 13,
         fontWeight: '800',
         color: '#0F172A',
         marginTop: 4,
+        textAlign: 'center',
     },
     infoSub: {
-        fontSize: 10,
-        color: '#10B981',
-        marginTop: 2,
-        fontWeight: '500',
+        fontSize: 11,
+        color: '#059669',
+        marginTop: 4,
+        fontWeight: '600',
+        textAlign: 'center',
     },
     descriptionText: {
         fontSize: 13,
@@ -456,9 +553,6 @@ const styles = StyleSheet.create({
         borderRadius: 16,
         alignItems: 'center',
         justifyContent: 'center',
-        shadowColor: '#0084FF',
-        shadowOpacity: 0.25,
-        shadowRadius: 6,
     },
     requestButtonText: {
         color: '#FFFFFF',
