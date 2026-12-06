@@ -7,9 +7,11 @@ export default function SplashRoute() {
   const router = useRouter();
 
   return (
-    <SplashScreen
-      onNavigate={(screen) => router.replace(getExpoRoute(screen))}
-      onBack={router.canGoBack() ? () => router.back() : undefined}
-    />
+      <SplashScreen
+          onNavigate={(screen) => router.replace(getExpoRoute(screen))}
+          onBack={router.canGoBack() ? () => router.back() : undefined}
+      />
   );
 }
+
+//
