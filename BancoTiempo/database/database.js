@@ -23,6 +23,7 @@ export async function inicializarDB() {
     correo          VARCHAR(50)  NOT NULL,
     rol             VARCHAR(30)  NULL,
     nivel_educativo VARCHAR(30)  NOT NULL,
+    contrasena      VARCHAR(30)  NOT NULL,
     CONSTRAINT pk_usuario PRIMARY KEY (id_usuario),
     CONSTRAINT uq_usuario_correo UNIQUE (correo),
     CONSTRAINT chk_usuario_correo CHECK (correo LIKE '%_@_%.__%')
