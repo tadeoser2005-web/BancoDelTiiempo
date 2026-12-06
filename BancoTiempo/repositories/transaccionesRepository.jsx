@@ -24,7 +24,7 @@ export const transaccionesRepository = {
         const db = await connectDB();
         await db.runAsync(
             `INSERT INTO transacciones (id, name, email, service_title, credits, date, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
             [
                 tx.id,
                 tx.name,

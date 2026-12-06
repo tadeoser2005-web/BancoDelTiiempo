@@ -44,11 +44,11 @@ export const solicitudesRepository = {
         const db = await connectDB();
         await db.runAsync(
             `INSERT INTO solicitudes (
-        id, service_id, service_title, service_full_title, icon_name,
-        icon_color, bg_color, requester_id, requester_name, provider_id,
-        provider_name, provider_career, status, date, time, message,
-        credits_cost, frozen_credits, rated
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                id, service_id, service_title, service_full_title, icon_name,
+                icon_color, bg_color, requester_id, requester_name, provider_id,
+                provider_name, provider_career, status, date, time, message,
+                credits_cost, frozen_credits, rated
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
                 req.id,
                 req.serviceId,

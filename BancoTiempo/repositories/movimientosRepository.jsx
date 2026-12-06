@@ -24,7 +24,7 @@ export const movimientosRepository = {
         const db = await connectDB();
         await db.runAsync(
             `INSERT INTO movimientos (id, user_id, amount, type, label, description, date)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
             [
                 mov.id,
                 mov.userId,

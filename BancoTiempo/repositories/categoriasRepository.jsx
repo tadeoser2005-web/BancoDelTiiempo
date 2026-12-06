@@ -39,7 +39,7 @@ export const categoriasRepository = {
         const db = await connectDB();
         await db.runAsync(
             `INSERT INTO categorias (id, name, description, color_hex, color_bg, is_active)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+             VALUES (?, ?, ?, ?, ?, ?)`,
             [
                 cat.id,
                 cat.name,
@@ -50,6 +50,24 @@ export const categoriasRepository = {
             ]
         );
         return this.findById(cat.id);
+    },
+
+    async updateCategory(id, data) {
+        const db = await connectDB();
+        await db.runAsync(
+            `UPDATE categorias
+       SET name = ?, description = ?, color_hex = ?, color_bg = ?, is_active = ?
+       WHERE id = ?`,
+            [
+                data.name,
+                data.description,
+                data.colorHex || '#0084FF',
+                data.colorBg || '#EFF6FF',
+                data.isActive !== false ? 1 : 0,
+                id,
+            ]
+        );
+        return this.findById(id);
     },
 
     async updateActiveStatus(id, isActive) {

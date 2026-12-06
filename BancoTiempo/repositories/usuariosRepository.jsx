@@ -81,10 +81,10 @@ export const usuariosRepository = {
         const db = await connectDB();
         await db.runAsync(
             `INSERT INTO usuarios (
-        id, name, email, password, matricula, career, semester, phone, bio,
-        role, is_admin, is_active, credits, earned_credits, used_credits,
-        rating, services_completed, member_since, skills_json
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                id, name, email, password, matricula, career, semester, phone, bio,
+                role, is_admin, is_active, credits, earned_credits, used_credits,
+                rating, services_completed, member_since, skills_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
                 user.id,
                 user.name,
@@ -114,8 +114,8 @@ export const usuariosRepository = {
         const db = await connectDB();
         await db.runAsync(
             `UPDATE usuarios
-       SET name = ?, email = ?, career = ?, semester = ?, phone = ?, bio = ?, skills_json = ?
-       WHERE id = ?`,
+             SET name = ?, email = ?, career = ?, semester = ?, phone = ?, bio = ?, skills_json = ?
+             WHERE id = ?`,
             [
                 data.name,
                 data.email,
@@ -134,8 +134,8 @@ export const usuariosRepository = {
         const db = await connectDB();
         await db.runAsync(
             `UPDATE usuarios
-       SET name = ?, email = ?, matricula = ?, career = ?, is_admin = ?, role = ?, is_active = ?, credits = ?
-       WHERE id = ?`,
+             SET name = ?, email = ?, matricula = ?, career = ?, is_admin = ?, role = ?, is_active = ?, credits = ?
+             WHERE id = ?`,
             [
                 data.name,
                 data.email,

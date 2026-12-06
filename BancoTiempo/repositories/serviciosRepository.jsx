@@ -45,12 +45,12 @@ export const serviciosRepository = {
         const db = await connectDB();
         await db.runAsync(
             `INSERT INTO servicios (
-        id, title, short_title, category, description, duration_label,
-        duration_hours, credits_cost, availability, provider_id, provider_name,
-        provider_career, provider_member_since, rating, reviews_count,
-        solicitudes_count, status, is_featured, icon_type, icon_name,
-        icon_color, bg_color
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                id, title, short_title, category, description, duration_label,
+                duration_hours, credits_cost, availability, provider_id, provider_name,
+                provider_career, provider_member_since, rating, reviews_count,
+                solicitudes_count, status, is_featured, icon_type, icon_name,
+                icon_color, bg_color
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
                 srv.id,
                 srv.title,
@@ -98,5 +98,13 @@ export const serviciosRepository = {
     async updateStatus(id, status) {
         const db = await connectDB();
         await db.runAsync('UPDATE servicios SET status = ? WHERE id = ?', [status, id]);
+    },
+
+    async renameCategory(oldName, newName) {
+        const db = await connectDB();
+        await db.runAsync('UPDATE servicios SET category = ? WHERE category = ?', [
+            newName,
+            oldName,
+        ]);
     },
 };
