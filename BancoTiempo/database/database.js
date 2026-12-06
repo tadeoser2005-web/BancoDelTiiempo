@@ -45,6 +45,16 @@ CREATE TABLE IF NOT EXISTS usuario_administrador (
         REFERENCES usuario (id_usuario) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS usuario-servicios-favoritos (
+    id_usuario  INT NOT NULL,
+    id_servicio INT NOT NULL,
+    CONSTRAINT pk_usuario_servicios_favoritos PRIMARY KEY (id_usuario, id_servicio),
+    CONSTRAINT fk_usf_usuario FOREIGN KEY (id_usuario)
+        REFERENCES usuario (id_usuario) ON DELETE CASCADE,
+    CONSTRAINT fk_usf_servicio FOREIGN KEY (id_servicio)
+        REFERENCES servicios (id_servicio) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS habilidades (
     id_habilidad INT         NOT NULL AUTO_INCREMENT,
     nombre       VARCHAR(30) NOT NULL,
