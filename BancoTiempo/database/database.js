@@ -74,10 +74,14 @@ CREATE TABLE IF NOT EXISTS servicios (
     valor_en_horas INT           NOT NULL,
     estatus        BOOLEAN       NOT NULL DEFAULT TRUE,
     descripcion    VARCHAR(1000) NOT NULL,
+    disponibilidad  VARCHAR(100)  NOT NULL,
+    categoria_id    INT           NOT NULL,
     id_usuario     INT           NOT NULL,
     CONSTRAINT pk_servicios PRIMARY KEY (id_servicio),
     CONSTRAINT fk_servicio_usuario FOREIGN KEY (id_usuario)
         REFERENCES usuario (id_usuario),
+    CONSTRAINT fk_servicio_categoria FOREIGN KEY (categoria_id)
+        REFERENCES categorias (id_categoria),
     CONSTRAINT chk_valor_horas CHECK (valor_en_horas > 0)
 );
 
