@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
     View,
     Text,
@@ -21,18 +21,28 @@ export const EditProfileScreen = ({
     const app = useApp();
     const user = app?.currentUser;
 
-    const [fullName, setFullName] = useState(user?.name || 'Max Barreto');
-    const [email, setEmail] = useState(user?.email || 'max@vaictam.upq.mx');
-    const [career, setCareer] = useState(user?.career || 'Ing. en Tecnologías de la Información');
-    const [semester, setSemester] = useState(user?.semester || '7mo Cuatrimestre');
-    const [phone, setPhone] = useState(user?.phone || '442 384 9201');
-    const [bio, setBio] = useState(
-        user?.bio || 'Estudiante de ingeniería apasionado por el desarrollo de software y las matemáticas.'
-    );
-    const [skills, setSkills] = useState(
-        user?.skills || ['Programación', 'Matemáticas', 'React Native', 'Álgebra Lineal']
-    );
+    const [fullName, setFullName] = useState(user?.name || '');
+    const [email, setEmail] = useState(user?.email || '');
+    const [career, setCareer] = useState(user?.career || '');
+    const [semester, setSemester] = useState(user?.semester || '');
+    const [phone, setPhone] = useState(user?.phone || '');
+    const [bio, setBio] = useState(user?.bio || '');
+    const [skills, setSkills] = useState(user?.skills || []);
     const [newSkill, setNewSkill] = useState('');
+    const [errorMsg, setErrorMsg] = useState('');
+    const [isSaving, setIsSaving] = useState(false);
+
+    useEffect(() => {
+        if (!user) return;
+        setFullName(user.name || '');
+        setEmail(user.email || '');
+        setCareer(user.career || '');
+        setSemester(user.semester || '');
+        setPhone(user.phone || '');
+        setBio(user.bio || '');
+        setSkills([...(user.skills || [])]);
+        setErrorMsg('');
+    }, [user?.id]);
 
     const initials = fullName
         .split(' ')
@@ -45,9 +55,11 @@ export const EditProfileScreen = ({
         const trimmed = newSkill.trim();
         if (!trimmed) return;
         if (skills.includes(trimmed)) {
+            setErrorMsg('Esta habilidad ya se encuentra en tu lista.');
             if (Platform.OS !== 'web') Alert.alert('Aviso', 'Esta habilidad ya se encuentra en tu lista.');
             return;
         }
+        setErrorMsg('');
         setSkills([...skills, trimmed]);
         setNewSkill('');
     };
@@ -56,13 +68,18 @@ export const EditProfileScreen = ({
         setSkills(skills.filter((s) => s !== skillToRemove));
     };
 
-    const handleSave = () => {
+    const handleSave = async () => {
+        if (isSaving) return;
         if (!fullName.trim()) {
-            if (Platform.OS !== 'web') Alert.alert('Error', 'El nombre completo es obligatorio.');
+            const err = 'El nombre completo es obligatorio.';
+            setErrorMsg(err);
+            if (Platform.OS !== 'web') Alert.alert('Error', err);
             return;
         }
         if (!email.includes('@')) {
-            if (Platform.OS !== 'web') Alert.alert('Error', 'Ingresa un correo electrónico válido con @.');
+            const err = 'Ingresa un correo electrónico válido con @.';
+            setErrorMsg(err);
+            if (Platform.OS !== 'web') Alert.alert('Error', err);
             return;
         }
 
@@ -76,16 +93,27 @@ export const EditProfileScreen = ({
             skills,
         };
 
-        if (app?.updateProfile) {
-            app.updateProfile(updatedProfile);
-        }
-        if (onSaveProfile) {
-            onSaveProfile(updatedProfile);
-        }
+        setIsSaving(true);
+        try {
+            if (app?.updateProfile) {
+                const res = await app.updateProfile(updatedProfile);
+                if (res && !res.ok) {
+                    setErrorMsg(res.error);
+                    if (Platform.OS !== 'web') Alert.alert('Error', res.error);
+                    return;
+                }
+            }
+            setErrorMsg('');
+            if (onSaveProfile) {
+                onSaveProfile(updatedProfile);
+            }
 
-        if (Platform.OS !== 'web') Alert.alert('¡Perfil Actualizado!', 'Tus cambios han sido guardados exitosamente.');
-        if (onBack) {
-            onBack();
+            if (Platform.OS !== 'web') Alert.alert('¡Perfil Actualizado!', 'Tus cambios han sido guardados exitosamente.');
+            if (onBack) {
+                onBack();
+            }
+        } finally {
+            setIsSaving(false);
         }
     };
 
@@ -99,8 +127,8 @@ export const EditProfileScreen = ({
                     <Text style={styles.headerTitle}>Editar perfil</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity style={styles.saveTopBtn} onPress={handleSave}>
-                    <Text style={styles.saveTopText}>Guardar</Text>
+                <TouchableOpacity style={styles.saveTopBtn} onPress={handleSave} disabled={isSaving}>
+                    <Text style={styles.saveTopText}>{isSaving ? 'Guardando...' : 'Guardar'}</Text>
                 </TouchableOpacity>
             </View>
 
@@ -108,6 +136,8 @@ export const EditProfileScreen = ({
                 contentContainerStyle={styles.scrollContent}
                 showsVerticalScrollIndicator={false}
             >
+                {errorMsg ? <Text style={styles.errorBanner}>{errorMsg}</Text> : null}
+
                 <View style={styles.avatarSection}>
                     <View style={styles.avatarCircle}>
                         <Text style={styles.avatarInitials}>{initials}</Text>
@@ -273,6 +303,16 @@ const styles = StyleSheet.create({
         paddingHorizontal: 20,
         paddingTop: 16,
         paddingBottom: 40,
+    },
+    errorBanner: {
+        backgroundColor: '#FEE2E2',
+        color: '#DC2626',
+        padding: 10,
+        borderRadius: 12,
+        fontSize: 12,
+        fontWeight: '600',
+        textAlign: 'center',
+        marginBottom: 14,
     },
     avatarSection: {
         alignItems: 'center',

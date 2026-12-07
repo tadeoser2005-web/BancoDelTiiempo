@@ -67,9 +67,9 @@ export const AdminUserDetailScreen = ({ onNavigate, onBack }) => {
         .join('')
         .toUpperCase();
 
-    const handleSave = () => {
+    const handleSave = async () => {
         if (app?.adminSaveUser) {
-            const res = app.adminSaveUser({
+            const res = await app.adminSaveUser({
                 id: isNewMode ? null : selectedUser?.id,
                 name,
                 email,
@@ -96,13 +96,20 @@ export const AdminUserDetailScreen = ({ onNavigate, onBack }) => {
         setFeedback('Cambios guardados con éxito.');
     };
 
-    const executeLogicalDelete = () => {
+    const executeLogicalDelete = async () => {
         if (selectedUser && app?.adminDeactivateUser) {
-            app.adminDeactivateUser(selectedUser.id);
+            const res = await app.adminDeactivateUser(selectedUser.id);
+            if (res && !res.ok) {
+                setShowConfirmDelete(false);
+                setFeedback('');
+                setErrorMsg(res.error || 'No se pudo inactivar el usuario.');
+                if (Platform.OS !== 'web') Alert.alert('Aviso', res.error);
+                return;
+            }
         }
         setIsActive(false);
         setShowConfirmDelete(false);
-        const msg = 'Usuario marcado como inactivo (borrado lógico R13).';
+        const msg = 'Usuario marcado como inactivo correctamente.';
         setFeedback(msg);
         setErrorMsg('');
         if (Platform.OS !== 'web') Alert.alert('Cuenta Inactivada', msg);

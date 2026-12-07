@@ -21,7 +21,13 @@ export const ExploreScreen = ({ onNavigate, onBack }) => {
     const userFavorites = app?.currentUser?.favorites || [];
     const actingUser = app?.actingUser;
     const allServices = (app?.services || []).filter((s) => s.status === 'Activo');
-    const categoryNames = ['Todas', ...new Set(allServices.map((s) => s.category))];
+    const activeCatNames = (app?.categories || [])
+        .filter((c) => c.isActive)
+        .map((c) => c.name);
+    const categoryNames = [
+        'Todas',
+        ...new Set([...activeCatNames, ...allServices.map((s) => s.category)]),
+    ];
 
     const query = searchQuery.trim().toLowerCase();
     const filtered = allServices.filter((s) => {
@@ -104,7 +110,7 @@ export const ExploreScreen = ({ onNavigate, onBack }) => {
                     <Text style={styles.headerTitle}>Explorar</Text>
                 </TouchableOpacity>
 
-                {/* RF-79: Banner cuando el Admin solicita en nombre de otro usuario */}
+                {/* Banner cuando el Admin solicita en nombre de otro usuario */}
                 {actingUser ? (
                     <View style={styles.behalfBanner}>
                         <View style={{ flex: 1 }}>
@@ -124,7 +130,7 @@ export const ExploreScreen = ({ onNavigate, onBack }) => {
                     </View>
                 ) : null}
 
-                {/* RF-26: Barra de búsqueda por palabra clave */}
+                {/* Barra de búsqueda por palabra clave */}
                 <View style={styles.searchWrap}>
                     <Lucide name="search" size={16} color="#94A3B8" />
                     <TextInput
@@ -168,6 +174,17 @@ export const ExploreScreen = ({ onNavigate, onBack }) => {
                         <Text style={styles.emptyText}>
                             No se encontraron servicios activos para tu búsqueda.
                         </Text>
+                        {(searchQuery || selectedCategory !== 'Todas') ? (
+                            <TouchableOpacity
+                                style={styles.emptyResetBtn}
+                                onPress={() => {
+                                    setSearchQuery('');
+                                    setSelectedCategory('Todas');
+                                }}
+                            >
+                                <Text style={styles.emptyResetText}>Mostrar todos</Text>
+                            </TouchableOpacity>
+                        ) : null}
                     </View>
                 ) : (
                     <>
@@ -368,11 +385,25 @@ const styles = StyleSheet.create({
     emptyBox: {
         paddingVertical: 32,
         alignItems: 'center',
+        gap: 10,
     },
     emptyText: {
         fontSize: 13,
         color: '#64748B',
         textAlign: 'center',
+    },
+    emptyResetBtn: {
+        backgroundColor: '#EFF6FF',
+        borderWidth: 1,
+        borderColor: '#BFDBFE',
+        paddingHorizontal: 14,
+        paddingVertical: 7,
+        borderRadius: 12,
+    },
+    emptyResetText: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#0084FF',
     },
     phoneCalcMock: {
         width: 36,

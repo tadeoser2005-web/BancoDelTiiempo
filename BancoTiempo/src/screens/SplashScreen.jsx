@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView, StatusBar } from 'react-native';
-import { colors } from '../styles/theme.js';
+import { colors } from '../../components/theme.js';
 import { useApp } from '../../components/AppContext.jsx';
 
 export const SplashScreen = ({ onNavigate, onBack }) => {

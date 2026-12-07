@@ -9,7 +9,7 @@ import {
     ScrollView,
 } from 'react-native';
 import { Lucide } from '@react-native-vector-icons/lucide';
-import { colors } from '../styles/theme.js';
+import { colors } from '../../components/theme.js';
 import { useApp } from '../../components/AppContext.jsx';
 
 export const FavoritesScreen = ({ onNavigate, onBack }) => {

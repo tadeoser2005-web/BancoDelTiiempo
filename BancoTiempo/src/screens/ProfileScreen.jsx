@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
     View,
     Text,
@@ -21,30 +21,45 @@ export const ProfileScreen = ({ onNavigate, onBack }) => {
     const [isEditing, setIsEditing] = useState(false);
     const [newSkillText, setNewSkillText] = useState('');
 
-    const profileName = user?.name || 'Max Barreto';
-    const email = user?.email || 'max@vaictam.upq.mx';
-    const career = user?.career || 'Ing. en Tecnologías de la Información';
-    const memberSince = user?.memberSince || '01/08/25';
-    const skills = user?.skills || ['Programación', 'Matemáticas', 'React Native'];
-    const rating = user?.rating ?? 4.7;
-    const servicesCompleted = user?.servicesCompleted ?? 12;
+    const profileName = user?.name || 'Alumno UPQ';
+    const email = user?.email || '';
+    const career = user?.career || 'Universidad Politécnica de Querétaro';
+    const memberSince = user?.memberSince || '';
+    const skills = user?.skills || [];
+    const rating = user?.rating ?? 5.0;
+    const servicesCompleted = user?.servicesCompleted ?? 0;
+    const myServices = (app?.services || []).filter(
+        (s) => user && s.providerId === user.id
+    );
 
     const [tempName, setTempName] = useState(profileName);
     const [tempEmail, setTempEmail] = useState(email);
     const [tempCareer, setTempCareer] = useState(career);
     const [tempSkills, setTempSkills] = useState([...skills]);
     const [feedbackMsg, setFeedbackMsg] = useState('');
+    const [errorMsg, setErrorMsg] = useState('');
+
+    useEffect(() => {
+        setTempName(user?.name || '');
+        setTempEmail(user?.email || '');
+        setTempCareer(user?.career || '');
+        setTempSkills([...(user?.skills || [])]);
+        setIsEditing(false);
+        setFeedbackMsg('');
+        setErrorMsg('');
+    }, [user?.id]);
 
     const initials = profileName
         .split(' ')
         .slice(0, 2)
         .map((w) => w[0])
         .join('')
-        .toUpperCase();
+        .toUpperCase() || 'UP';
 
     const handleBack = () => {
         if (isEditing) {
             setIsEditing(false);
+            setErrorMsg('');
         } else if (onBack) {
             onBack();
         }
@@ -56,26 +71,37 @@ export const ProfileScreen = ({ onNavigate, onBack }) => {
         setTempCareer(career);
         setTempSkills([...skills]);
         setFeedbackMsg('');
+        setErrorMsg('');
         setIsEditing(true);
     };
 
-    const handleSaveEdit = () => {
+    const handleSaveEdit = async () => {
         if (!tempName.trim()) {
-            Alert.alert('Error', 'El nombre no puede estar vacío.');
+            const err = 'El nombre completo no puede estar vacío.';
+            setErrorMsg(err);
+            if (Platform.OS !== 'web') Alert.alert('Error', err);
             return;
         }
         if (!tempEmail.includes('@')) {
-            Alert.alert('Correo inválido', 'Ingresa un correo electrónico válido con @.');
+            const err = 'Ingresa un correo electrónico válido con @.';
+            setErrorMsg(err);
+            if (Platform.OS !== 'web') Alert.alert('Correo inválido', err);
             return;
         }
         if (app?.updateProfile) {
-            app.updateProfile({
+            const res = await app.updateProfile({
                 fullName: tempName.trim(),
                 email: tempEmail.trim(),
                 career: tempCareer.trim(),
                 skills: [...tempSkills],
             });
+            if (res && !res.ok) {
+                setErrorMsg(res.error);
+                if (Platform.OS !== 'web') Alert.alert('Error', res.error);
+                return;
+            }
         }
+        setErrorMsg('');
         setIsEditing(false);
         setFeedbackMsg('Perfil actualizado correctamente.');
         if (Platform.OS !== 'web') Alert.alert('¡Éxito!', 'Perfil actualizado correctamente.');
@@ -83,15 +109,18 @@ export const ProfileScreen = ({ onNavigate, onBack }) => {
 
     const handleCancelEdit = () => {
         setIsEditing(false);
+        setErrorMsg('');
     };
 
     const handleAddSkill = () => {
         const trimmed = newSkillText.trim();
         if (!trimmed) return;
         if (tempSkills.includes(trimmed)) {
+            setErrorMsg('Esta habilidad ya existe en tu perfil.');
             if (Platform.OS !== 'web') Alert.alert('Aviso', 'Esta habilidad ya existe en tu perfil.');
             return;
         }
+        setErrorMsg('');
         setTempSkills([...tempSkills, trimmed]);
         setNewSkillText('');
     };
@@ -100,9 +129,9 @@ export const ProfileScreen = ({ onNavigate, onBack }) => {
         setTempSkills(tempSkills.filter((s) => s !== skill));
     };
 
-    const handleLogout = () => {
+    const handleLogout = async () => {
         if (app?.logout) {
-            app.logout();
+            await app.logout();
         }
         if (onNavigate) {
             onNavigate('login');
@@ -138,6 +167,7 @@ export const ProfileScreen = ({ onNavigate, onBack }) => {
                     )}
                 </View>
 
+                {errorMsg ? <Text style={styles.errorBanner}>{errorMsg}</Text> : null}
                 {feedbackMsg ? <Text style={styles.successBanner}>{feedbackMsg}</Text> : null}
 
                 {!isEditing ? (
@@ -155,19 +185,35 @@ export const ProfileScreen = ({ onNavigate, onBack }) => {
                                 <Text style={styles.servicesCount}>{servicesCompleted} servicios</Text>
                             </View>
 
-                            <TouchableOpacity style={styles.editProfilePill} onPress={handleStartEdit}>
-                                <Text style={styles.editProfilePillText}>Editar información de perfil</Text>
-                            </TouchableOpacity>
+                            <View style={styles.editButtonsRow}>
+                                <TouchableOpacity style={styles.editProfilePill} onPress={handleStartEdit}>
+                                    <Text style={styles.editProfilePillText}>Edición rápida</Text>
+                                </TouchableOpacity>
+                                {onNavigate ? (
+                                    <TouchableOpacity
+                                        style={[styles.editProfilePill, { backgroundColor: '#F8FAFC', borderColor: '#CBD5E1' }]}
+                                        onPress={() => onNavigate('editProfile')}
+                                    >
+                                        <Text style={[styles.editProfilePillText, { color: '#334155' }]}>
+                                            Editar perfil completo
+                                        </Text>
+                                    </TouchableOpacity>
+                                ) : null}
+                            </View>
                         </View>
 
                         <View style={styles.section}>
                             <Text style={styles.sectionHeading}>Mis habilidades</Text>
                             <View style={styles.skillsWrap}>
-                                {skills.map((skill, index) => (
-                                    <View key={index} style={styles.skillPill}>
-                                        <Text style={styles.skillItem}>{skill}</Text>
-                                    </View>
-                                ))}
+                                {skills.length === 0 ? (
+                                    <Text style={styles.infoLabel}>Sin habilidades registradas.</Text>
+                                ) : (
+                                    skills.map((skill, index) => (
+                                        <View key={index} style={styles.skillPill}>
+                                            <Text style={styles.skillItem}>{skill}</Text>
+                                        </View>
+                                    ))
+                                )}
                             </View>
                         </View>
 
@@ -175,21 +221,82 @@ export const ProfileScreen = ({ onNavigate, onBack }) => {
                             <Text style={styles.sectionHeading}>Información</Text>
                             <View style={styles.infoGroup}>
                                 <Text style={styles.infoLabel}>
-                                    Correo electrónico:  <Text style={styles.infoValue}>{email}</Text>
+                                    Correo electrónico:  <Text style={styles.infoValue}>{email || 'Sin correo'}</Text>
                                 </Text>
                                 <Text style={styles.infoLabel}>
                                     Carrera:  <Text style={styles.infoValue}>{career}</Text>
                                 </Text>
+                                {user?.semester ? (
+                                    <Text style={styles.infoLabel}>
+                                        Cuatrimestre:  <Text style={styles.infoValue}>{user.semester}</Text>
+                                    </Text>
+                                ) : null}
+                                {user?.phone ? (
+                                    <Text style={styles.infoLabel}>
+                                        Teléfono:  <Text style={styles.infoValue}>{user.phone}</Text>
+                                    </Text>
+                                ) : null}
                                 <Text style={styles.infoLabel}>
                                     Rol:  <Text style={styles.infoValue}>{user?.role || 'Usuario'}</Text>
                                 </Text>
                                 <Text style={styles.infoLabel}>
-                                    Miembro desde:  <Text style={styles.infoValue}>{memberSince}</Text>
+                                    Miembro desde:  <Text style={styles.infoValue}>{memberSince || 'Reciente'}</Text>
                                 </Text>
                             </View>
                         </View>
 
-                        {/* RF-74 & RNF-01: Panel Admin solo visible para administradores */}
+                        <View style={styles.section}>
+                            <View style={styles.myServicesHeader}>
+                                <Text style={styles.sectionHeading}>Mis servicios publicados ({myServices.length})</Text>
+                                {onNavigate ? (
+                                    <TouchableOpacity onPress={() => onNavigate('publish')}>
+                                        <Text style={styles.addServiceLink}>+ Publicar</Text>
+                                    </TouchableOpacity>
+                                ) : null}
+                            </View>
+                            {myServices.length === 0 ? (
+                                <Text style={styles.infoLabel}>Aún no has publicado ningún servicio.</Text>
+                            ) : (
+                                <View style={styles.myServicesList}>
+                                    {myServices.map((srv) => (
+                                        <TouchableOpacity
+                                            key={srv.id}
+                                            style={styles.myServiceRow}
+                                            activeOpacity={0.75}
+                                            onPress={() => {
+                                                if (app?.setSelectedServiceId) {
+                                                    app.setSelectedServiceId(srv.id);
+                                                }
+                                                if (onNavigate) onNavigate('serviceDetail');
+                                            }}
+                                        >
+                                            <View style={{ flex: 1 }}>
+                                                <Text style={styles.myServiceTitle} numberOfLines={1}>
+                                                    {srv.title}
+                                                </Text>
+                                                <Text style={styles.myServiceMeta}>
+                                                    {srv.category} · {srv.creditsCost} h · {srv.solicitudesCount} solic.
+                                                </Text>
+                                            </View>
+                                            <View
+                                                style={[
+                                                    styles.srvStatusPill,
+                                                    srv.status === 'Activo'
+                                                        ? styles.srvActive
+                                                        : srv.status === 'Pausado'
+                                                            ? styles.srvPaused
+                                                            : styles.srvInactive,
+                                                ]}
+                                            >
+                                                <Text style={styles.srvStatusText}>{srv.status}</Text>
+                                            </View>
+                                        </TouchableOpacity>
+                                    ))}
+                                </View>
+                            )}
+                        </View>
+
+                        {/* Panel Admin solo visible para administradores */}
                         {user?.isAdmin && onNavigate ? (
                             <View style={styles.adminAccessBox}>
                                 <TouchableOpacity
@@ -202,7 +309,7 @@ export const ProfileScreen = ({ onNavigate, onBack }) => {
                             </View>
                         ) : null}
 
-                        {/* RF-63: Cerrar sesión */}
+                        {/* Cerrar sesión */}
                         <TouchableOpacity
                             style={styles.logoutBtn}
                             activeOpacity={0.8}
@@ -363,6 +470,16 @@ const styles = StyleSheet.create({
         fontSize: 12,
         fontWeight: '700',
     },
+    errorBanner: {
+        backgroundColor: '#FEE2E2',
+        color: '#DC2626',
+        padding: 10,
+        borderRadius: 12,
+        fontSize: 12,
+        fontWeight: '600',
+        textAlign: 'center',
+        marginBottom: 14,
+    },
     successBanner: {
         backgroundColor: '#DCFCE7',
         color: '#15803D',
@@ -423,6 +540,13 @@ const styles = StyleSheet.create({
         fontSize: 13,
         color: '#64748B',
     },
+    editButtonsRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        justifyContent: 'center',
+        gap: 8,
+    },
     editProfilePill: {
         backgroundColor: '#EFF6FF',
         borderWidth: 1,
@@ -471,6 +595,61 @@ const styles = StyleSheet.create({
     infoValue: {
         color: '#1E293B',
         fontWeight: '600',
+    },
+    myServicesHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 10,
+    },
+    addServiceLink: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#0084FF',
+    },
+    myServicesList: {
+        gap: 8,
+    },
+    myServiceRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        backgroundColor: '#F8FAFC',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        borderRadius: 12,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        gap: 10,
+    },
+    myServiceTitle: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#0F172A',
+    },
+    myServiceMeta: {
+        fontSize: 11,
+        color: '#64748B',
+        marginTop: 2,
+    },
+    srvStatusPill: {
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 10,
+    },
+    srvActive: {
+        backgroundColor: '#DCFCE7',
+    },
+    srvPaused: {
+        backgroundColor: '#FEF3C7',
+    },
+    srvInactive: {
+        backgroundColor: '#FEE2E2',
+    },
+    srvStatusText: {
+        fontSize: 10,
+        fontWeight: '700',
+        color: '#1E293B',
     },
     adminAccessBox: {
         marginTop: 6,

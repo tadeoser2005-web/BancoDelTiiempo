@@ -9,32 +9,41 @@ import {
     ScrollView,
 } from 'react-native';
 import { Lucide } from '@react-native-vector-icons/lucide';
-import { colors } from '../styles/theme.js';
+import { colors } from '../../components/theme.js';
 import { useApp } from '../../components/AppContext.jsx';
 
 export const RequestsScreen = ({ onNavigate, onBack }) => {
     const app = useApp();
     const [activeTab, setActiveTab] = useState('enviadas');
 
-    const currentUserId = app?.currentUser?.id || 'u-max';
+    const currentUserId = app?.currentUser?.id;
     const allRequests = app?.requests || [];
 
-    const sentRequests = allRequests.filter((r) => r.requesterId === currentUserId);
-    const receivedRequests = allRequests.filter((r) => r.providerId === currentUserId);
+    const sentRequests = currentUserId
+        ? allRequests.filter((r) => r.requesterId === currentUserId)
+        : [];
+    const receivedRequests = currentUserId
+        ? allRequests.filter((r) => r.providerId === currentUserId)
+        : [];
 
     const visibleRequests = activeTab === 'enviadas' ? sentRequests : receivedRequests;
 
-    const getStatusMeta = (status) => {
-        if (status === 'Aceptada') {
-            return { label: 'Aceptada', icon: 'check-circle-2', color: '#16A34A', style: styles.statusAccepted };
+    const getStatusMeta = (req) => {
+        if (req.status === 'Aceptada') {
+            return { label: 'En progreso', icon: 'check-circle-2', color: '#16A34A', style: styles.statusAccepted };
         }
-        if (status === 'Completada') {
-            return { label: 'Completada', icon: 'award', color: '#16A34A', style: styles.statusAccepted };
+        if (req.status === 'Completada') {
+            return {
+                label: req.rated ? 'Calificada' : 'Completada',
+                icon: 'award',
+                color: '#16A34A',
+                style: styles.statusAccepted,
+            };
         }
-        if (status === 'Rechazada') {
+        if (req.status === 'Rechazada') {
             return { label: 'Rechazada', icon: 'x-circle', color: '#DC2626', style: styles.statusRejected };
         }
-        if (status === 'Cancelada') {
+        if (req.status === 'Cancelada') {
             return { label: 'Cancelada', icon: 'x-circle', color: '#64748B', style: styles.statusCanceled };
         }
         return { label: 'En espera', icon: 'clock', color: '#D97706', style: styles.statusWaiting };
@@ -94,7 +103,7 @@ export const RequestsScreen = ({ onNavigate, onBack }) => {
                 ) : (
                     <View style={styles.gridWrap}>
                         {visibleRequests.map((req) => {
-                            const meta = getStatusMeta(req.status);
+                            const meta = getStatusMeta(req);
                             const counterpart =
                                 activeTab === 'enviadas' ? req.providerName : req.requesterName;
                             return (

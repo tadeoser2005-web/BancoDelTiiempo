@@ -31,6 +31,7 @@ export const AdminCategoriesScreen = ({ onNavigate }) => {
   const [description, setDescription] = useState('');
   const [selectedColorId, setSelectedColorId] = useState('blue');
   const [isActiveNew, setIsActiveNew] = useState(true);
+  const [editingCategoryId, setEditingCategoryId] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterTab, setFilterTab] = useState('Todas');
   const [feedback, setFeedback] = useState(null);
@@ -38,13 +39,54 @@ export const AdminCategoriesScreen = ({ onNavigate }) => {
   const activeCount = categories.filter((c) => c.isActive).length;
   const inactiveCount = categories.length - activeCount;
 
-  const handleSaveCategory = () => {
+  const resetForm = () => {
+    setName('');
+    setDescription('');
+    setSelectedColorId('blue');
+    setIsActiveNew(true);
+    setEditingCategoryId(null);
+  };
+
+  const handleStartEdit = (item) => {
+    const matchedColor = COLOR_OPTIONS.find(
+      (c) => c.hex.toLowerCase() === (item.colorHex || '').toLowerCase()
+    );
+    setEditingCategoryId(item.id);
+    setName(item.name || '');
+    setDescription(item.description || '');
+    setSelectedColorId(matchedColor ? matchedColor.id : 'blue');
+    setIsActiveNew(Boolean(item.isActive));
+    setFeedback(null);
+  };
+
+  const handleSaveCategory = async () => {
     setFeedback(null);
     const colorObj =
       COLOR_OPTIONS.find((c) => c.id === selectedColorId) || COLOR_OPTIONS[0];
-    if (!app?.adminAddCategory) return;
 
-    const res = app.adminAddCategory({
+    if (editingCategoryId) {
+      if (!app?.adminUpdateCategory) return;
+      const res = await app.adminUpdateCategory(editingCategoryId, {
+        name,
+        description,
+        colorHex: colorObj.hex,
+        colorBg: colorObj.bg,
+        isActive: isActiveNew,
+      });
+      if (!res.ok) {
+        setFeedback({ type: 'error', text: res.error });
+        return;
+      }
+      resetForm();
+      setFeedback({
+        type: 'success',
+        text: `Categoría "${res.category.name}" actualizada correctamente.`,
+      });
+      return;
+    }
+
+    if (!app?.adminAddCategory) return;
+    const res = await app.adminAddCategory({
       name,
       description,
       colorHex: colorObj.hex,
@@ -57,10 +99,7 @@ export const AdminCategoriesScreen = ({ onNavigate }) => {
       return;
     }
 
-    setName('');
-    setDescription('');
-    setSelectedColorId('blue');
-    setIsActiveNew(true);
+    resetForm();
     setFeedback({
       type: 'success',
       text: `Categoría "${res.category.name}" registrada correctamente.`,
@@ -105,20 +144,28 @@ export const AdminCategoriesScreen = ({ onNavigate }) => {
               {associatedServices} servicios asociados
             </Text>
           </View>
-          <View
-            style={[
-              styles.statusBadge,
-              item.isActive ? styles.badgeActive : styles.badgeInactive,
-            ]}
-          >
-            <Text
+          <View style={styles.footerRightRow}>
+            <Pressable
+              style={styles.editChipBtn}
+              onPress={() => handleStartEdit(item)}
+            >
+              <Text style={styles.editChipText}>Editar</Text>
+            </Pressable>
+            <View
               style={[
-                styles.statusText,
-                item.isActive ? styles.statusTextActive : styles.statusTextInactive,
+                styles.statusBadge,
+                item.isActive ? styles.badgeActive : styles.badgeInactive,
               ]}
             >
-              {item.isActive ? 'Activa' : 'Inactiva'}
-            </Text>
+              <Text
+                style={[
+                  styles.statusText,
+                  item.isActive ? styles.statusTextActive : styles.statusTextInactive,
+                ]}
+              >
+                {item.isActive ? 'Activa' : 'Inactiva'}
+              </Text>
+            </View>
           </View>
         </View>
       </View>
@@ -169,11 +216,15 @@ export const AdminCategoriesScreen = ({ onNavigate }) => {
             </View>
           ) : null}
 
-          {/* Form Card: Dar de Alta Nueva Categoría */}
+          {/* Form Card: Alta o Edición de Categoría */}
           <View style={styles.formCard}>
-            <Text style={styles.formTitle}>Dar de Alta Nueva Categoría</Text>
+            <Text style={styles.formTitle}>
+              {editingCategoryId ? 'Editar Categoría' : 'Dar de Alta Nueva Categoría'}
+            </Text>
             <Text style={styles.formSubtitle}>
-              Clasificación para organizar los servicios de los alumnos
+              {editingCategoryId
+                ? 'Actualiza el nombre, descripción, color o visibilidad de la categoría'
+                : 'Clasificación para organizar los servicios de los alumnos'}
             </Text>
 
             <View style={styles.fieldGroup}>
@@ -225,7 +276,9 @@ export const AdminCategoriesScreen = ({ onNavigate }) => {
             </View>
 
             <View style={styles.switchRow}>
-              <Text style={styles.switchLabel}>Activar categoría inmediatamente</Text>
+              <Text style={styles.switchLabel}>
+                {editingCategoryId ? 'Categoría activa en catálogo' : 'Activar categoría inmediatamente'}
+              </Text>
               <Switch
                 value={isActiveNew}
                 onValueChange={setIsActiveNew}
@@ -238,8 +291,22 @@ export const AdminCategoriesScreen = ({ onNavigate }) => {
               style={({ pressed }) => [styles.saveBtn, pressed && { opacity: 0.85 }]}
               onPress={handleSaveCategory}
             >
-              <Text style={styles.saveBtnText}>+ Guardar Categoría</Text>
+              <Text style={styles.saveBtnText}>
+                {editingCategoryId ? 'Guardar Cambios' : '+ Guardar Categoría'}
+              </Text>
             </Pressable>
+
+            {editingCategoryId ? (
+              <Pressable
+                style={styles.cancelEditBtn}
+                onPress={() => {
+                  resetForm();
+                  setFeedback(null);
+                }}
+              >
+                <Text style={styles.cancelEditText}>Cancelar edición</Text>
+              </Pressable>
+            ) : null}
           </View>
 
           {/* Search & Filters */}
@@ -465,6 +532,18 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
   },
+  cancelEditBtn: {
+    backgroundColor: '#F1F5F9',
+    borderRadius: 20,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cancelEditText: {
+    color: '#475569',
+    fontSize: 12,
+    fontWeight: '700',
+  },
   catalogHeader: {
     gap: 8,
   },
@@ -571,6 +650,24 @@ const styles = StyleSheet.create({
   countBadgeText: {
     fontSize: 10,
     fontWeight: '700',
+  },
+  footerRightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  editChipBtn: {
+    backgroundColor: '#EFF6FF',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 10,
+  },
+  editChipText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#0084FF',
   },
   statusBadge: {
     paddingHorizontal: 10,

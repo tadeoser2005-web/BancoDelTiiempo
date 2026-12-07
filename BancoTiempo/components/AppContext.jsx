@@ -1,4 +1,12 @@
-import React, { createContext, useContext, useState, useMemo } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { inicializarDB, persistAppSnapshot } from '../database/database.js';
+import { categoriasRepository } from '../repositories/categoriasRepository.jsx';
+import { movimientosRepository } from '../repositories/movimientosRepository.jsx';
+import { serviciosRepository } from '../repositories/serviciosRepository.jsx';
+import { solicitudesRepository } from '../repositories/solicitudesRepository.jsx';
+import { transaccionesRepository } from '../repositories/transaccionesRepository.jsx';
+import { usuariosRepository } from '../repositories/usuariosRepository.jsx';
 
 const INITIAL_USERS = [
   {
@@ -524,6 +532,104 @@ export const AppProvider = ({ children }) => {
   const [requests, setRequests] = useState(INITIAL_REQUESTS);
   const [movements, setMovements] = useState(INITIAL_MOVEMENTS);
   const [transactions, setTransactions] = useState(INITIAL_TRANSACTIONS);
+  const [databaseStatus, setDatabaseStatus] = useState('loading');
+  const [databaseError, setDatabaseError] = useState('');
+  const [retryAttempt, setRetryAttempt] = useState(0);
+  const persistQueue = useRef(Promise.resolve());
+  const lastSavedSnapshot = useRef(null);
+  const databaseReady = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadDatabase() {
+      databaseReady.current = false;
+
+      try {
+        await inicializarDB();
+        const [loadedUsers, loadedCategories, loadedServices, loadedRequests, loadedMovements, loadedTransactions, savedUserId] =
+          await Promise.all([
+            usuariosRepository.getAll(),
+            categoriasRepository.getAll(),
+            serviciosRepository.getAll(),
+            solicitudesRepository.getAll(),
+            movimientosRepository.getAll(),
+            transaccionesRepository.getAll(),
+            usuariosRepository.getSessionUserId(),
+          ]);
+
+        if (!active) return;
+
+        const restoredUserId = loadedUsers.some(
+          (user) => user.id === savedUserId && user.isActive
+        )
+          ? savedUserId
+          : null;
+
+        setUsers(loadedUsers);
+        setCategories(loadedCategories);
+        setServices(loadedServices);
+        setRequests(loadedRequests);
+        setMovements(loadedMovements);
+        setTransactions(loadedTransactions);
+        setCurrentUserId(restoredUserId);
+
+        lastSavedSnapshot.current = JSON.stringify({
+          users: loadedUsers,
+          categories: loadedCategories,
+          services: loadedServices,
+          requests: loadedRequests,
+          movements: loadedMovements,
+          transactions: loadedTransactions,
+          currentUserId: restoredUserId,
+        });
+        databaseReady.current = true;
+        setDatabaseStatus('ready');
+      } catch (error) {
+        console.error('No se pudo inicializar SQLite:', error);
+        if (!active) return;
+        setDatabaseError(error instanceof Error ? error.message : String(error));
+        setDatabaseStatus('error');
+      }
+    }
+
+    void loadDatabase();
+    return () => {
+      active = false;
+    };
+  }, [retryAttempt]);
+
+  useEffect(() => {
+    if (!databaseReady.current) return;
+
+    const snapshot = {
+      users,
+      categories,
+      services,
+      requests,
+      movements,
+      transactions,
+      currentUserId,
+    };
+    const serializedSnapshot = JSON.stringify(snapshot);
+    if (serializedSnapshot === lastSavedSnapshot.current) return;
+
+    persistQueue.current = persistQueue.current
+      .catch(() => {})
+      .then(async () => {
+        await persistAppSnapshot(snapshot);
+        lastSavedSnapshot.current = serializedSnapshot;
+        setDatabaseError('');
+      })
+      .catch((error) => {
+        console.error('No se pudieron guardar los cambios en SQLite:', error);
+        setDatabaseError(
+          `No se guardaron los últimos cambios en la base de datos: ${
+            error instanceof Error ? error.message : String(error)
+          }`
+        );
+      });
+  }, [users, categories, services, requests, movements, transactions, currentUserId]);
 
   const [selectedServiceId, setSelectedServiceId] = useState('srv-prog');
   const [selectedRequestId, setSelectedRequestId] = useState('req-2');
@@ -687,7 +793,20 @@ export const AppProvider = ({ children }) => {
   };
 
   const addService = (input) => {
-    const provider = currentUser || users[0];
+    if (
+      !input?.title?.trim() ||
+      !input.category ||
+      !input.description?.trim() ||
+      !input.availability?.trim()
+    ) {
+      return { ok: false, error: 'Completa todos los campos para publicar el servicio.' };
+    }
+
+    const provider = currentUser;
+    if (!provider || !provider.isActive) {
+      return { ok: false, error: 'Inicia sesión con una cuenta activa para publicar.' };
+    }
+
     const catObj = categories.find((c) => c.name === input.category);
     const durationHours = Number(input.durationHours) || 1.0;
     const newSrv = {
@@ -715,7 +834,24 @@ export const AppProvider = ({ children }) => {
       bgColor: catObj?.colorBg || '#EFF6FF',
     };
     setServices((prev) => [newSrv, ...prev]);
-    return newSrv;
+    return { ok: true, service: newSrv };
+  };
+
+  const toggleOwnServiceStatus = (serviceId) => {
+    const target = services.find((service) => service.id === serviceId);
+    if (!target) return { ok: false, error: 'Servicio no encontrado.' };
+    if (target.providerId !== currentUserId) {
+      return { ok: false, error: 'Solo puedes pausar o reactivar tus propios servicios.' };
+    }
+    if (target.status === 'Inactivo') {
+      return { ok: false, error: 'Este servicio fue dado de baja y no se puede reactivar.' };
+    }
+
+    const status = target.status === 'Activo' ? 'Pausado' : 'Activo';
+    setServices((prev) =>
+      prev.map((service) => (service.id === serviceId ? { ...service, status } : service))
+    );
+    return { ok: true, status };
   };
 
   // CREATE REQUEST: RF-28, RF-79, R2, R3
@@ -1184,6 +1320,7 @@ export const AppProvider = ({ children }) => {
     updateProfile,
     toggleFavorite,
     addService,
+    toggleOwnServiceStatus,
     createRequest,
     acceptRequest,
     rejectRequest,
@@ -1200,8 +1337,97 @@ export const AppProvider = ({ children }) => {
     adminToggleCategory,
   };
 
-  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+  return (
+    <AppContext.Provider value={value}>
+      {databaseStatus === 'loading' ? (
+        <View style={databaseStyles.statusScreen}>
+          <ActivityIndicator size="large" color="#0084FF" />
+          <Text style={databaseStyles.statusText}>Conectando con la base de datos...</Text>
+        </View>
+      ) : databaseStatus === 'error' ? (
+        <View style={databaseStyles.statusScreen}>
+          <Text style={databaseStyles.errorTitle}>No se pudo abrir la base de datos</Text>
+          <Text style={databaseStyles.errorText}>{databaseError}</Text>
+          <Text
+            accessibilityRole="button"
+            onPress={() => {
+              setDatabaseStatus('loading');
+              setDatabaseError('');
+              setRetryAttempt((attempt) => attempt + 1);
+            }}
+            style={databaseStyles.retryButton}
+          >
+            Reintentar
+          </Text>
+        </View>
+      ) : (
+        <View style={databaseStyles.appContainer}>
+          {children}
+          {databaseError ? (
+            <View style={databaseStyles.warningBanner}>
+              <Text style={databaseStyles.warningText}>{databaseError}</Text>
+            </View>
+          ) : null}
+        </View>
+      )}
+    </AppContext.Provider>
+  );
 };
+
+const databaseStyles = StyleSheet.create({
+  appContainer: {
+    flex: 1,
+  },
+  statusScreen: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F8FAFC',
+    padding: 24,
+    gap: 14,
+  },
+  statusText: {
+    color: '#475569',
+    fontSize: 14,
+  },
+  errorTitle: {
+    color: '#991B1B',
+    fontSize: 18,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  errorText: {
+    color: '#7F1D1D',
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  retryButton: {
+    color: '#FFFFFF',
+    backgroundColor: '#0084FF',
+    overflow: 'hidden',
+    borderRadius: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 11,
+    fontWeight: '700',
+  },
+  warningBanner: {
+    position: 'absolute',
+    top: 8,
+    left: 12,
+    right: 12,
+    zIndex: 1000,
+    borderRadius: 10,
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECACA',
+    borderWidth: 1,
+    padding: 10,
+  },
+  warningText: {
+    color: '#991B1B',
+    fontSize: 12,
+    textAlign: 'center',
+  },
+});
 
 export function useApp() {
   return useContext(AppContext);

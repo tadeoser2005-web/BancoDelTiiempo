@@ -22,9 +22,9 @@ export const AdminServicesScreen = ({ onNavigate }) => {
 
     const servicesList = app?.services || [];
 
-    const confirmDeactivate = () => {
+    const confirmDeactivate = async () => {
         if (confirmService && app?.adminDeactivateService) {
-            app.adminDeactivateService(confirmService.id);
+            await app.adminDeactivateService(confirmService.id);
         }
         setConfirmService(null);
     };

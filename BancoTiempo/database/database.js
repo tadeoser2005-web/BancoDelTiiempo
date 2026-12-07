@@ -13,7 +13,10 @@ let initPromise = null;
 export async function connectDB() {
     //Si aun no existe una conexion la abrimos
     if (!dbPromise) {
-        dbPromise = SQLite.openDatabaseAsync(DATABASE_NAME);
+        dbPromise = SQLite.openDatabaseAsync(DATABASE_NAME).catch((error) => {
+            dbPromise = null;
+            throw error;
+        });
     }
     //esperamos a que la conexion este disponible
     return await dbPromise;
@@ -796,18 +799,205 @@ async function seedDatabaseIfEmpty(db) {
 export async function inicializarDB() {
     if (!initPromise) {
         initPromise = (async () => {
-            //obtener la conexion con SQLite
-            const db = await connectDB();
+            try {
+                //obtener la conexion con SQLite
+                const db = await connectDB();
 
-            //creamos las tablas
-            await db.execAsync(SCHEMA_SQL);
+                //creamos las tablas
+                await db.execAsync(SCHEMA_SQL);
 
-            //cargamos los datos iniciales si la bd esta vacia
-            await seedDatabaseIfEmpty(db);
+                //cargamos los datos iniciales si la bd esta vacia
+                await seedDatabaseIfEmpty(db);
 
-            //devolvemos la conexion para poder usarla en otras funciones
-            return db;
+                //devolvemos la conexion para poder usarla en otras funciones
+                return db;
+            } catch (error) {
+                initPromise = null;
+                throw error;
+            }
         })();
     }
     return initPromise;
+}
+
+export async function persistAppSnapshot(snapshot) {
+    const db = await inicializarDB();
+
+    await db.withTransactionAsync(async () => {
+        await db.execAsync(`
+            DELETE FROM favoritos;
+            DELETE FROM solicitudes;
+            DELETE FROM movimientos;
+            DELETE FROM servicios;
+            DELETE FROM transacciones;
+            DELETE FROM categorias;
+            DELETE FROM usuarios;
+            DELETE FROM sesion;
+        `);
+
+        for (const user of snapshot.users) {
+            await db.runAsync(
+                `INSERT INTO usuarios (
+                    id, name, email, password, matricula, career, semester, phone, bio,
+                    role, is_admin, is_active, credits, earned_credits, used_credits,
+                    rating, services_completed, member_since, skills_json
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                [
+                    user.id,
+                    user.name,
+                    user.email,
+                    user.password || '',
+                    user.matricula || '',
+                    user.career || '',
+                    user.semester || '',
+                    user.phone || '',
+                    user.bio || '',
+                    user.role || (user.isAdmin ? 'Administrador' : 'Usuario'),
+                    user.isAdmin ? 1 : 0,
+                    user.isActive !== false ? 1 : 0,
+                    Number(user.credits ?? 0),
+                    Number(user.earnedCredits ?? 0),
+                    Number(user.usedCredits ?? 0),
+                    Number(user.rating ?? 5),
+                    Number(user.servicesCompleted ?? 0),
+                    user.memberSince || '',
+                    JSON.stringify(user.skills || []),
+                ]
+            );
+        }
+
+        for (const category of snapshot.categories) {
+            await db.runAsync(
+                `INSERT INTO categorias (
+                    id, name, description, color_hex, color_bg, is_active
+                ) VALUES (?, ?, ?, ?, ?, ?)`,
+                [
+                    category.id,
+                    category.name,
+                    category.description || '',
+                    category.colorHex || '#0084FF',
+                    category.colorBg || '#EFF6FF',
+                    category.isActive !== false ? 1 : 0,
+                ]
+            );
+        }
+
+        for (const service of snapshot.services) {
+            await db.runAsync(
+                `INSERT INTO servicios (
+                    id, title, short_title, category, description, duration_label,
+                    duration_hours, credits_cost, availability, provider_id, provider_name,
+                    provider_career, provider_member_since, rating, reviews_count,
+                    solicitudes_count, status, is_featured, icon_type, icon_name,
+                    icon_color, bg_color
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                [
+                    service.id,
+                    service.title,
+                    service.shortTitle || service.title,
+                    service.category,
+                    service.description || '',
+                    service.durationLabel || '',
+                    Number(service.durationHours ?? 1),
+                    Number(service.creditsCost ?? 1),
+                    service.availability || '',
+                    service.providerId,
+                    service.providerName || '',
+                    service.providerCareer || '',
+                    service.providerMemberSince || '',
+                    Number(service.rating ?? 5),
+                    Number(service.reviewsCount ?? 0),
+                    Number(service.solicitudesCount ?? 0),
+                    service.status || 'Activo',
+                    service.isFeatured ? 1 : 0,
+                    service.iconType || 'category',
+                    service.iconName || 'book-open',
+                    service.iconColor || '#0084FF',
+                    service.bgColor || '#EFF6FF',
+                ]
+            );
+        }
+
+        for (const user of snapshot.users) {
+            for (const serviceId of user.favorites || []) {
+                await db.runAsync(
+                    'INSERT INTO favoritos (user_id, service_id) VALUES (?, ?)',
+                    [user.id, serviceId]
+                );
+            }
+        }
+
+        for (const request of snapshot.requests) {
+            await db.runAsync(
+                `INSERT INTO solicitudes (
+                    id, service_id, service_title, service_full_title, icon_name,
+                    icon_color, bg_color, requester_id, requester_name, provider_id,
+                    provider_name, provider_career, status, date, time, message,
+                    credits_cost, frozen_credits, rated, rating_given, rating_comment
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                [
+                    request.id,
+                    request.serviceId,
+                    request.serviceTitle || '',
+                    request.serviceFullTitle || '',
+                    request.iconName || 'book-open',
+                    request.iconColor || '#0284C7',
+                    request.bgColor || '#EFF6FF',
+                    request.requesterId,
+                    request.requesterName || '',
+                    request.providerId,
+                    request.providerName || '',
+                    request.providerCareer || '',
+                    request.status || 'Pendiente',
+                    request.date || '',
+                    request.time || '',
+                    request.message || '',
+                    Number(request.creditsCost ?? 1),
+                    Number(request.frozenCredits ?? 0),
+                    request.rated ? 1 : 0,
+                    request.ratingGiven ?? null,
+                    request.ratingComment || null,
+                ]
+            );
+        }
+
+        for (const movement of snapshot.movements) {
+            await db.runAsync(
+                `INSERT INTO movimientos (id, user_id, amount, type, label, description, date)
+                 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                [
+                    movement.id,
+                    movement.userId,
+                    Number(movement.amount ?? 0),
+                    movement.type,
+                    movement.label || '',
+                    movement.description || '',
+                    movement.date || '',
+                ]
+            );
+        }
+
+        for (const transaction of snapshot.transactions) {
+            await db.runAsync(
+                `INSERT INTO transacciones (id, name, email, service_title, credits, date, status)
+                 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                [
+                    transaction.id,
+                    transaction.name || '',
+                    transaction.email || '',
+                    transaction.serviceTitle || '',
+                    Number(transaction.credits ?? 0),
+                    transaction.date || '',
+                    transaction.status || '',
+                ]
+            );
+        }
+
+        if (snapshot.currentUserId) {
+            await db.runAsync(
+                "INSERT INTO sesion (key, value) VALUES ('current_user_id', ?)",
+                [snapshot.currentUserId]
+            );
+        }
+    });
 }

@@ -17,10 +17,10 @@ import AdminSidebar from '../../components/AdminSidebar.jsx';
 import { useApp } from '../../components/AppContext.jsx';
 
 const PERIOD_OPTIONS = [
-  '1er Parcial 2026',
-  'Octubre 2026',
-  'Últimos 7 días',
+  'Todo el Historial 2026',
   'Anual 2026',
+  'Últimos 30 Días',
+  'Últimos 7 Días',
 ];
 
 const REPORT_TYPES = [
@@ -39,39 +39,62 @@ const CATEGORY_COLORS = ['#10B981', '#0084FF', '#F59E0B', '#8B5CF6', '#EF4444'];
 export const AdminGenerateReportScreen = ({ onNavigate, onBack }) => {
   const app = useApp();
   const initialCfg = app?.reportConfig || {};
+  const users = app?.users || [];
+  const categories = app?.categories || [];
+  const services = app?.services || [];
+  const requests = app?.requests || [];
+  const transactions = app?.transactions || [];
 
-  const [period, setPeriod] = useState(initialCfg.period || PERIOD_OPTIONS[0]);
-  const [reportType, setReportType] = useState(initialCfg.reportType || REPORT_TYPES[0]);
-  const [format, setFormat] = useState(initialCfg.format || FORMAT_OPTIONS[0]);
+  const [period, setPeriod] = useState(
+    PERIOD_OPTIONS.includes(initialCfg.period) ? initialCfg.period : PERIOD_OPTIONS[0]
+  );
+  const [reportType, setReportType] = useState(
+    REPORT_TYPES.includes(initialCfg.reportType) ? initialCfg.reportType : REPORT_TYPES[0]
+  );
+  const [format, setFormat] = useState(
+    FORMAT_OPTIONS.includes(initialCfg.format) ? initialCfg.format : FORMAT_OPTIONS[0]
+  );
   const [includeCharts, setIncludeCharts] = useState(
     initialCfg.includeCharts !== undefined ? initialCfg.includeCharts : true
   );
   const [includeAudit, setIncludeAudit] = useState(
     initialCfg.includeAudit !== undefined ? initialCfg.includeAudit : true
   );
+  const [folio, setFolio] = useState(
+    initialCfg.folio ||
+      `REP-2026-${String(transactions.length + requests.length + 1).padStart(3, '0')}`
+  );
   const [isGenerating, setIsGenerating] = useState(false);
   const [generated, setGenerated] = useState(true);
   const [statusNotice, setStatusNotice] = useState('');
 
   const previewBars = useMemo(() => {
-    const categories = app?.categories || [];
-    const services = app?.services || [];
-    if (categories.length === 0) {
-      return [
-        { label: 'Mat', pct: 88, color: '#10B981' },
-        { label: 'Prog', pct: 82, color: '#0084FF' },
-        { label: 'Mec', pct: 54, color: '#F59E0B' },
-        { label: 'Coc', pct: 40, color: '#8B5CF6' },
-      ];
+    if (reportType === 'Ranking de Alumnos') {
+      const sortedUsers = [...users]
+        .filter((u) => includeAudit || u.isActive)
+        .sort((a, b) => (Number(b.earnedCredits) || 0) - (Number(a.earnedCredits) || 0))
+        .slice(0, 4);
+      const maxVal = Math.max(...sortedUsers.map((u) => Number(u.earnedCredits) || 1), 1);
+      return sortedUsers.map((u, idx) => ({
+        label: (u.name || 'UPQ').split(' ')[0].slice(0, 6),
+        pct: Math.max(20, Math.round(((Number(u.earnedCredits) || 0) / maxVal) * 95)),
+        color: CATEGORY_COLORS[idx % CATEGORY_COLORS.length],
+      }));
     }
-    const counts = categories.slice(0, 4).map((cat, idx) => {
-      const catServices = services.filter((s) => s.category === cat.name);
+
+    if (categories.length === 0) return [];
+    const counts = categories.slice(0, 5).map((cat, idx) => {
+      const catServices = services.filter(
+        (s) =>
+          (s.category || '').toLowerCase() === (cat.name || '').toLowerCase() &&
+          (includeAudit || s.status !== 'Inactivo')
+      );
       const demand = catServices.reduce(
-        (sum, s) => sum + (s.solicitudesCount || 1),
+        (sum, s) => sum + (Number(s.solicitudesCount) || 1),
         0
       );
       return {
-        label: cat.name.slice(0, 4),
+        label: (cat.name || '').slice(0, 4),
         demand,
         color: cat.colorHex || CATEGORY_COLORS[idx % CATEGORY_COLORS.length],
       };
@@ -79,21 +102,48 @@ export const AdminGenerateReportScreen = ({ onNavigate, onBack }) => {
     const maxDemand = Math.max(...counts.map((c) => c.demand), 1);
     return counts.map((c) => ({
       label: c.label,
-      pct: Math.max(20, Math.round((c.demand / maxDemand) * 95)),
+      pct: Math.max(18, Math.round((c.demand / maxDemand) * 95)),
       color: c.color,
     }));
-  }, [app?.categories, app?.services]);
+  }, [reportType, users, categories, services, includeAudit]);
 
-  const recentExchanges = useMemo(() => {
-    const txs = app?.transactions || [];
-    return txs.slice(0, 4).map((tx) => ({
+  const previewRows = useMemo(() => {
+    if (reportType === 'Ranking de Alumnos') {
+      return [...users]
+        .filter((u) => includeAudit || u.isActive)
+        .sort((a, b) => (Number(b.earnedCredits) || 0) - (Number(a.earnedCredits) || 0))
+        .slice(0, 4)
+        .map((u) => ({
+          id: u.id,
+          title: u.name,
+          meta: `${Number(u.earnedCredits || 0).toFixed(1)} h · ★ ${Number(u.rating || 5).toFixed(1)}`,
+        }));
+    }
+
+    if (reportType === 'Categorías y Demanda') {
+      return categories
+        .filter((c) => includeAudit || c.isActive)
+        .slice(0, 4)
+        .map((c) => {
+          const count = services.filter(
+            (s) => (s.category || '').toLowerCase() === (c.name || '').toLowerCase()
+          ).length;
+          return {
+            id: c.id,
+            title: c.name,
+            meta: `${count} serv. · ${c.isActive ? 'Activa' : 'Inactiva'}`,
+          };
+        });
+    }
+
+    return transactions.slice(0, 4).map((tx) => ({
       id: tx.id,
       title: tx.serviceTitle || tx.name,
       meta: `${tx.status === 'Completado' ? '+' : ''}${tx.credits || 1} cr · ${tx.status}`,
     }));
-  }, [app?.transactions]);
+  }, [reportType, users, categories, services, transactions, includeAudit]);
 
-  const syncConfig = () => {
+  const syncConfig = (nextFolio = folio) => {
     if (app?.setReportConfig) {
       app.setReportConfig({
         period,
@@ -101,26 +151,30 @@ export const AdminGenerateReportScreen = ({ onNavigate, onBack }) => {
         format,
         includeCharts,
         includeAudit,
-        folio: initialCfg.folio || 'REP-2026-004',
+        folio: nextFolio,
       });
     }
   };
 
   const handleGenerate = () => {
+    const nextFolio = `REP-2026-${String(
+      transactions.length + requests.length + Math.floor((Date.now() / 1000) % 90) + 10
+    ).padStart(3, '0')}`;
     setIsGenerating(true);
     setStatusNotice('');
-    syncConfig();
+    setFolio(nextFolio);
+    syncConfig(nextFolio);
     setTimeout(() => {
       setIsGenerating(false);
       setGenerated(true);
-      const msg = `Reporte "${reportType}" (${period}) generado en ${format}.`;
+      const msg = `Reporte ${nextFolio} "${reportType}" (${period}) listo en ${format}.`;
       setStatusNotice(msg);
       if (Platform.OS !== 'web') Alert.alert('Reporte Generado', msg);
-    }, 350);
+    }, 300);
   };
 
   const handleOpenFullPreview = () => {
-    syncConfig();
+    syncConfig(folio);
     if (onNavigate) onNavigate('adminReportPreview');
   };
 
@@ -135,7 +189,6 @@ export const AdminGenerateReportScreen = ({ onNavigate, onBack }) => {
           contentContainerStyle={styles.scrollPadding}
           showsVerticalScrollIndicator={false}
         >
-          {/* Header */}
           <View style={styles.headerRow}>
             {onBack ? (
               <Pressable style={styles.backBtn} onPress={onBack}>
@@ -154,7 +207,6 @@ export const AdminGenerateReportScreen = ({ onNavigate, onBack }) => {
             </View>
           ) : null}
 
-          {/* Form Parameters Card */}
           <View style={styles.paramsCard}>
             <View style={styles.paramGroup}>
               <Text style={styles.paramLabel}>Periodo del reporte</Text>
@@ -222,11 +274,10 @@ export const AdminGenerateReportScreen = ({ onNavigate, onBack }) => {
 
             <View style={styles.divider} />
 
-            {/* Switches */}
             <View style={styles.switchRow}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.switchLabel}>Incluir gráficas estadísticas</Text>
-                <Text style={styles.switchSub}>Barras comparativas por categoría</Text>
+                <Text style={styles.switchSub}>Barras comparativas según tipo de reporte</Text>
               </View>
               <Switch
                 value={includeCharts}
@@ -239,7 +290,7 @@ export const AdminGenerateReportScreen = ({ onNavigate, onBack }) => {
             <View style={styles.switchRow}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.switchLabel}>Auditoría de registros inactivos</Text>
-                <Text style={styles.switchSub}>Preservar historial de servicios inactivos</Text>
+                <Text style={styles.switchSub}>Preservar historial de usuarios y servicios inactivos</Text>
               </View>
               <Switch
                 value={includeAudit}
@@ -262,12 +313,11 @@ export const AdminGenerateReportScreen = ({ onNavigate, onBack }) => {
             </Pressable>
           </View>
 
-          {/* Vista previa rápida */}
           {generated ? (
             <View style={styles.previewCard}>
               <View style={styles.previewHeaderRow}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.previewCardTitle}>Resumen de Vista Previa</Text>
+                  <Text style={styles.previewCardTitle}>Resumen de Vista Previa · {folio}</Text>
                   <Text style={styles.previewCardSub}>
                     {reportType} · {period}
                   </Text>
@@ -275,9 +325,13 @@ export const AdminGenerateReportScreen = ({ onNavigate, onBack }) => {
                 <Text style={styles.previewFormatLabel}>{format}</Text>
               </View>
 
-              {includeCharts ? (
+              {includeCharts && previewBars.length > 0 ? (
                 <View style={styles.chartBox}>
-                  <Text style={styles.previewSectionHeader}>Demanda por categoría</Text>
+                  <Text style={styles.previewSectionHeader}>
+                    {reportType === 'Ranking de Alumnos'
+                      ? 'Horas ganadas por alumno'
+                      : 'Demanda por categoría'}
+                  </Text>
                   <View style={styles.miniBarChart}>
                     {previewBars.map((b) => (
                       <View key={b.label} style={styles.barCol}>
@@ -297,16 +351,22 @@ export const AdminGenerateReportScreen = ({ onNavigate, onBack }) => {
               ) : null}
 
               <View style={styles.txBox}>
-                <Text style={styles.previewSectionHeader}>Últimos intercambios incluidos</Text>
-                {recentExchanges.map((tx, idx) => (
+                <Text style={styles.previewSectionHeader}>
+                  {reportType === 'Ranking de Alumnos'
+                    ? 'Top alumnos incluidos'
+                    : reportType === 'Categorías y Demanda'
+                      ? 'Categorías incluidas'
+                      : 'Últimos intercambios incluidos'}
+                </Text>
+                {previewRows.map((row, idx) => (
                   <View
-                    key={tx.id}
-                    style={[styles.txRow, idx < recentExchanges.length - 1 && styles.txDivider]}
+                    key={row.id}
+                    style={[styles.txRow, idx < previewRows.length - 1 && styles.txDivider]}
                   >
                     <Text style={styles.txTitle} numberOfLines={1}>
-                      {tx.title}
+                      {row.title}
                     </Text>
-                    <Text style={styles.txMeta}>{tx.meta}</Text>
+                    <Text style={styles.txMeta}>{row.meta}</Text>
                   </View>
                 ))}
               </View>
@@ -350,12 +410,6 @@ const styles = StyleSheet.create({
   },
   backBtn: {
     paddingRight: 4,
-  },
-  backChevron: {
-    fontSize: 26,
-    color: '#0F172A',
-    fontWeight: '300',
-    lineHeight: 26,
   },
   headerTitle: {
     fontSize: 18,

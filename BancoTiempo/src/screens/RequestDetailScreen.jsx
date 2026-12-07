@@ -11,7 +11,7 @@ import {
     Platform,
 } from 'react-native';
 import { Lucide } from '@react-native-vector-icons/lucide';
-import { colors } from '../styles/theme.js';
+import { colors } from '../../components/theme.js';
 import { useApp } from '../../components/AppContext.jsx';
 
 export const RequestDetailScreen = ({
@@ -25,15 +25,16 @@ export const RequestDetailScreen = ({
         (app?.requests || [])[0];
 
     const [notice, setNotice] = useState('');
+    const [errorMsg, setErrorMsg] = useState('');
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     if (!request) return null;
 
-    const currentUserId = app?.currentUser?.id || 'u-max';
-    const isProvider = request.providerId === currentUserId;
-    const isRequester = request.requesterId === currentUserId;
+    const currentUserId = app?.currentUser?.id;
+    const isProvider = Boolean(currentUserId && request.providerId === currentUserId);
+    const isRequester = Boolean(currentUserId && request.requesterId === currentUserId);
     const isAdmin = Boolean(app?.currentUser?.isAdmin);
 
-    // RF-41: Habilitar acciones según rol (oferente vs solicitante) y estado
     const canRespond = request.status === 'Pendiente' && (isProvider || isAdmin);
     const canCancel =
         (request.status === 'Pendiente' || request.status === 'Aceptada') &&
@@ -41,38 +42,71 @@ export const RequestDetailScreen = ({
 
     const counterpartName = isProvider ? request.requesterName : request.providerName;
     const counterpartRole = isProvider ? 'Solicitante' : 'Prestador del servicio';
-    const initials = counterpartName
+    const initials = (counterpartName || 'UP')
         .split(' ')
         .slice(0, 2)
         .map((w) => w[0])
         .join('')
         .toUpperCase();
 
-    const handleAccept = () => {
-        if (app?.acceptRequest) app.acceptRequest(request.id);
-        setNotice(
-            'Solicitud aceptada. Ya pueden iniciar el intercambio activo para liberar los créditos al finalizar.'
-        );
-        if (onRequestUpdate) onRequestUpdate('aceptada');
-        if (Platform.OS !== 'web') Alert.alert('Aceptada', 'Has aceptado la solicitud con éxito.');
+    const handleAccept = async () => {
+        if (isSubmitting) return;
+        setIsSubmitting(true);
+        setErrorMsg('');
+        try {
+            const ok = app?.acceptRequest ? await app.acceptRequest(request.id) : true;
+            if (!ok) {
+                setErrorMsg('No se pudo aceptar esta solicitud en su estado actual.');
+                return;
+            }
+            setNotice(
+                'Solicitud aceptada. Ya pueden iniciar el intercambio activo para liberar los créditos al finalizar.'
+            );
+            if (onRequestUpdate) onRequestUpdate('aceptada');
+            if (Platform.OS !== 'web') Alert.alert('Aceptada', 'Has aceptado la solicitud con éxito.');
+        } finally {
+            setIsSubmitting(false);
+        }
     };
 
-    const handleReject = () => {
-        if (app?.rejectRequest) app.rejectRequest(request.id);
-        setNotice(
-            `Solicitud rechazada. Se devolvieron ${request.creditsCost} crédito(s) retenidos al solicitante.`
-        );
-        if (onRequestUpdate) onRequestUpdate('rechazada');
-        if (Platform.OS !== 'web') Alert.alert('Rechazada', 'La solicitud ha sido rechazada.');
+    const handleReject = async () => {
+        if (isSubmitting) return;
+        setIsSubmitting(true);
+        setErrorMsg('');
+        try {
+            const ok = app?.rejectRequest ? await app.rejectRequest(request.id) : true;
+            if (!ok) {
+                setErrorMsg('No se pudo rechazar esta solicitud en su estado actual.');
+                return;
+            }
+            setNotice(
+                `Solicitud rechazada. Se devolvieron ${request.creditsCost} crédito(s) retenidos al solicitante.`
+            );
+            if (onRequestUpdate) onRequestUpdate('rechazada');
+            if (Platform.OS !== 'web') Alert.alert('Rechazada', 'La solicitud ha sido rechazada.');
+        } finally {
+            setIsSubmitting(false);
+        }
     };
 
-    const handleCancel = () => {
-        if (app?.cancelRequest) app.cancelRequest(request.id);
-        setNotice(
-            `Solicitud cancelada. Se reembolsaron ${request.creditsCost} crédito(s) al solicitante.`
-        );
-        if (onRequestUpdate) onRequestUpdate('cancelada');
-        if (Platform.OS !== 'web') Alert.alert('Cancelada', 'Solicitud cancelada con éxito.');
+    const handleCancel = async () => {
+        if (isSubmitting) return;
+        setIsSubmitting(true);
+        setErrorMsg('');
+        try {
+            const ok = app?.cancelRequest ? await app.cancelRequest(request.id) : true;
+            if (!ok) {
+                setErrorMsg('No se pudo cancelar esta solicitud en su estado actual.');
+                return;
+            }
+            setNotice(
+                `Solicitud cancelada. Se reembolsaron ${request.creditsCost} crédito(s) al solicitante.`
+            );
+            if (onRequestUpdate) onRequestUpdate('cancelada');
+            if (Platform.OS !== 'web') Alert.alert('Cancelada', 'Solicitud cancelada con éxito.');
+        } finally {
+            setIsSubmitting(false);
+        }
     };
 
     const handleGoToExchange = () => {
@@ -89,6 +123,7 @@ export const RequestDetailScreen = ({
                     <Text style={styles.headerTitle}>Detalle de Solicitud</Text>
                 </TouchableOpacity>
 
+                {errorMsg ? <Text style={styles.errorBanner}>{errorMsg}</Text> : null}
                 {notice ? <Text style={styles.noticeBanner}>{notice}</Text> : null}
 
                 <View style={styles.userSection}>
@@ -148,6 +183,16 @@ export const RequestDetailScreen = ({
                     </View>
                 </View>
 
+                {request.rated ? (
+                    <View style={styles.ratedSummaryBox}>
+                        <Lucide name="star" size={16} color="#F59E0B" fill="#F59E0B" />
+                        <Text style={styles.ratedSummaryText}>
+                            Calificado con {request.ratingGiven} / 5 estrellas
+                            {request.ratingComment ? ` · "${request.ratingComment}"` : ''}
+                        </Text>
+                    </View>
+                ) : null}
+
                 <View style={styles.actionsContainer}>
                     {canRespond ? (
                         <>
@@ -155,6 +200,7 @@ export const RequestDetailScreen = ({
                                 style={[styles.btn, styles.btnBlue]}
                                 activeOpacity={0.85}
                                 onPress={handleAccept}
+                                disabled={isSubmitting}
                             >
                                 <Text style={styles.btnTextWhite}>Aceptar</Text>
                             </TouchableOpacity>
@@ -163,6 +209,7 @@ export const RequestDetailScreen = ({
                                 style={[styles.btn, styles.btnDark]}
                                 activeOpacity={0.85}
                                 onPress={handleReject}
+                                disabled={isSubmitting}
                             >
                                 <Text style={styles.btnTextWhite}>Rechazar</Text>
                             </TouchableOpacity>
@@ -174,6 +221,7 @@ export const RequestDetailScreen = ({
                             style={[styles.btn, styles.btnGray]}
                             activeOpacity={0.85}
                             onPress={handleCancel}
+                            disabled={isSubmitting}
                         >
                             <Text style={styles.btnTextMuted}>Cancelar solicitud</Text>
                         </TouchableOpacity>
@@ -228,6 +276,35 @@ const styles = StyleSheet.create({
         fontSize: 20,
         fontWeight: '700',
         color: '#1E293B',
+    },
+    errorBanner: {
+        backgroundColor: '#FEE2E2',
+        borderColor: '#FECACA',
+        borderWidth: 1,
+        color: '#DC2626',
+        padding: 10,
+        borderRadius: 12,
+        fontSize: 12,
+        fontWeight: '600',
+        marginBottom: 14,
+        textAlign: 'center',
+    },
+    ratedSummaryBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        backgroundColor: '#FFFBEB',
+        borderWidth: 1,
+        borderColor: '#FDE68A',
+        padding: 12,
+        borderRadius: 14,
+        marginBottom: 16,
+    },
+    ratedSummaryText: {
+        flex: 1,
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#92400E',
     },
     noticeBanner: {
         backgroundColor: '#F0FDF4',

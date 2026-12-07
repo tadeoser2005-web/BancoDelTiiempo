@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -12,12 +12,13 @@ import {
 } from 'react-native';
 import { Lucide } from '@react-native-vector-icons/lucide';
 import AdminSidebar from '../../components/AdminSidebar.jsx';
+import { useApp } from '../../components/AppContext.jsx';
 
 const PERIODS = [
-  { id: '7d', label: '7 Días' },
-  { id: 'month', label: 'Este Mes' },
-  { id: 'partial', label: '1er Parcial' },
-  { id: 'year', label: 'Anual 2026' },
+  { id: 'all', label: 'Todo', configLabel: 'Todo el Historial 2026' },
+  { id: 'year', label: 'Anual 2026', configLabel: 'Anual 2026' },
+  { id: 'month', label: 'Último Mes', configLabel: 'Últimos 30 Días' },
+  { id: '7d', label: '7 Días', configLabel: 'Últimos 7 Días' },
 ];
 
 const MODULES = [
@@ -27,143 +28,229 @@ const MODULES = [
   { id: 'requests', label: 'Solicitudes' },
 ];
 
-const PERIOD_DATA = {
-  '7d': {
-    kpis: { exchanges: '114', delta: '+12%', hours: '148 h', rating: '4.8', students: '74' },
-    categories: [
-      { id: 'c1', name: 'Matemáticas', exchanges: 38, hours: 48, rating: '4.8', pct: 90, color: '#10B981' },
-      { id: 'c2', name: 'Programación', exchanges: 35, hours: 46, rating: '4.9', pct: 84, color: '#0084FF' },
-      { id: 'c3', name: 'Mecánica CLS', exchanges: 19, hours: 26, rating: '4.6', pct: 50, color: '#F59E0B' },
-      { id: 'c4', name: 'Cocina', exchanges: 14, hours: 17, rating: '4.7', pct: 36, color: '#8B5CF6' },
-      { id: 'c5', name: 'Física Cuántica', exchanges: 8, hours: 11, rating: '4.4', pct: 22, color: '#EF4444' },
-    ],
-  },
-  month: {
-    kpis: { exchanges: '432', delta: '+18%', hours: '553 h', rating: '4.7', students: '186' },
-    categories: [
-      { id: 'c1', name: 'Matemáticas', exchanges: 142, hours: 185, rating: '4.8', pct: 92, color: '#10B981' },
-      { id: 'c2', name: 'Programación', exchanges: 128, hours: 164, rating: '4.9', pct: 84, color: '#0084FF' },
-      { id: 'c3', name: 'Mecánica CLS', exchanges: 74, hours: 98, rating: '4.5', pct: 52, color: '#F59E0B' },
-      { id: 'c4', name: 'Cocina', exchanges: 56, hours: 62, rating: '4.7', pct: 39, color: '#8B5CF6' },
-      { id: 'c5', name: 'Física Cuántica', exchanges: 32, hours: 44, rating: '4.3', pct: 24, color: '#EF4444' },
-    ],
-  },
-  partial: {
-    kpis: { exchanges: '689', delta: '+24%', hours: '892 h', rating: '4.8', students: '240' },
-    categories: [
-      { id: 'c1', name: 'Matemáticas', exchanges: 220, hours: 284, rating: '4.8', pct: 95, color: '#10B981' },
-      { id: 'c2', name: 'Programación', exchanges: 204, hours: 266, rating: '4.9', pct: 88, color: '#0084FF' },
-      { id: 'c3', name: 'Mecánica CLS', exchanges: 118, hours: 152, rating: '4.6', pct: 54, color: '#F59E0B' },
-      { id: 'c4', name: 'Cocina', exchanges: 92, hours: 110, rating: '4.7', pct: 42, color: '#8B5CF6' },
-      { id: 'c5', name: 'Física Cuántica', exchanges: 55, hours: 80, rating: '4.4', pct: 28, color: '#EF4444' },
-    ],
-  },
-  year: {
-    kpis: { exchanges: '1,420', delta: '+31%', hours: '1,840 h', rating: '4.8', students: '412' },
-    categories: [
-      { id: 'c1', name: 'Matemáticas', exchanges: 460, hours: 590, rating: '4.8', pct: 96, color: '#10B981' },
-      { id: 'c2', name: 'Programación', exchanges: 430, hours: 556, rating: '4.9', pct: 90, color: '#0084FF' },
-      { id: 'c3', name: 'Mecánica CLS', exchanges: 245, hours: 315, rating: '4.6', pct: 56, color: '#F59E0B' },
-      { id: 'c4', name: 'Cocina', exchanges: 175, hours: 224, rating: '4.7', pct: 40, color: '#8B5CF6' },
-      { id: 'c5', name: 'Física Cuántica', exchanges: 110, hours: 155, rating: '4.4', pct: 26, color: '#EF4444' },
-    ],
-  },
-};
-
-const USERS_STATS = [
-  {
-    id: 'u1',
-    rank: '01',
-    initials: 'JR',
-    name: 'Juan Ramirez',
-    career: 'ITI · 6to Cuatrimestre',
-    hoursShared: 28,
-    credits: '8.5 cr',
-    rating: '4.8',
-    pct: 94,
-    active: true,
-    tint: '#DBEAFE',
-    tintText: '#1D4ED8',
-  },
-  {
-    id: 'u2',
-    rank: '02',
-    initials: 'RR',
-    name: 'Ramiro Ramirez',
-    career: 'Mecatrónica · 5to',
-    hoursShared: 22,
-    credits: '11.0 cr',
-    rating: '4.6',
-    pct: 76,
-    active: true,
-    tint: '#D1FAE5',
-    tintText: '#047857',
-  },
-  {
-    id: 'u3',
-    rank: '03',
-    initials: 'VH',
-    name: 'Valeria Hernandez',
-    career: 'Manufactura · 7mo',
-    hoursShared: 19,
-    credits: '9.5 cr',
-    rating: '4.9',
-    pct: 66,
-    active: true,
-    tint: '#EDE9FE',
-    tintText: '#6D28D9',
-  },
-  {
-    id: 'u4',
-    rank: '04',
-    initials: 'JG',
-    name: 'Jason Gomez',
-    career: 'ITI · 4to Cuatrimestre',
-    hoursShared: 15,
-    credits: '6.0 cr',
-    rating: '4.4',
-    pct: 52,
-    active: true,
-    tint: '#FEF3C7',
-    tintText: '#B45309',
-  },
-  {
-    id: 'u5',
-    rank: '05',
-    initials: 'CM',
-    name: 'Carlos Mendoza',
-    career: 'Sistemas Auto · 3ro',
-    hoursShared: 7,
-    credits: '2.0 cr',
-    rating: '4.1',
-    pct: 25,
-    active: false,
-    tint: '#F1F5F9',
-    tintText: '#475569',
-  },
+const USER_TINTS = [
+  { tint: '#DBEAFE', text: '#1D4ED8' },
+  { tint: '#D1FAE5', text: '#047857' },
+  { tint: '#EDE9FE', text: '#6D28D9' },
+  { tint: '#FEF3C7', text: '#B45309' },
+  { tint: '#F1F5F9', text: '#475569' },
 ];
 
-const REQUESTS_BREAKDOWN = [
-  { id: 'r1', label: 'Aceptadas y Completadas', count: 312, pct: 68, color: '#10B981' },
-  { id: 'r2', label: 'En Espera / Pendientes', count: 68, pct: 15, color: '#F59E0B' },
-  { id: 'r3', label: 'Rechazadas (Crédito Devuelto)', count: 46, pct: 10, color: '#EF4444' },
-  { id: 'r4', label: 'Canceladas por Solicitante', count: 32, pct: 7, color: '#94A3B8' },
-];
+function parseShortDate(str) {
+  if (!str) return null;
+  const parts = String(str).split('/');
+  if (parts.length !== 3) return null;
+  const day = Number(parts[0]);
+  const month = Number(parts[1]) - 1;
+  let year = Number(parts[2]);
+  if (Number.isNaN(day) || Number.isNaN(month) || Number.isNaN(year)) return null;
+  if (year < 100) year += 2000;
+  const d = new Date(year, month, day);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
 
 export const AdminReportsScreen = ({ onNavigate, onBack }) => {
-  const [selectedPeriod, setSelectedPeriod] = useState('month');
+  const app = useApp();
+  const users = app?.users || [];
+  const services = app?.services || [];
+  const requests = app?.requests || [];
+  const transactions = app?.transactions || [];
+  const categories = app?.categories || [];
+
+  const [selectedPeriod, setSelectedPeriod] = useState('all');
   const [selectedModule, setSelectedModule] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [onlyActive, setOnlyActive] = useState(false);
 
-  const periodDataset = PERIOD_DATA[selectedPeriod];
+  const anchorTime = useMemo(() => {
+    const allDates = [
+      ...requests.map((r) => parseShortDate(r.date)),
+      ...transactions.map((t) => parseShortDate(t.date)),
+    ].filter(Boolean);
+    if (allDates.length === 0) return Date.now();
+    return Math.max(Date.now(), ...allDates.map((d) => d.getTime()));
+  }, [requests, transactions]);
+
+  const matchesPeriod = (dateStr) => {
+    if (selectedPeriod === 'all') return true;
+    const parsed = parseShortDate(dateStr);
+    if (!parsed) return true;
+    if (selectedPeriod === 'year') {
+      return parsed.getFullYear() === 2026;
+    }
+    const diffDays = (anchorTime - parsed.getTime()) / (1000 * 60 * 60 * 24);
+    if (selectedPeriod === '7d') return diffDays <= 7;
+    if (selectedPeriod === 'month') return diffDays <= 30;
+    return true;
+  };
+
+  const scopedRequests = useMemo(
+    () => requests.filter((r) => matchesPeriod(r.date)),
+    [requests, selectedPeriod, anchorTime]
+  );
+
+  const scopedTransactions = useMemo(
+    () => transactions.filter((t) => matchesPeriod(t.date)),
+    [transactions, selectedPeriod, anchorTime]
+  );
+
+  const kpis = useMemo(() => {
+    const completedRequests = scopedRequests.filter((r) => r.status === 'Completada');
+    const completedTx = scopedTransactions.filter((t) => t.status === 'Completado');
+    const exchangesCount = completedTx.length + completedRequests.length;
+    const totalHours =
+      completedTx.reduce((sum, t) => sum + (Number(t.credits) || 1), 0) +
+      completedRequests.reduce((sum, r) => sum + (Number(r.creditsCost) || 1), 0);
+
+    const ratedServices = services.filter((s) => Number(s.rating) > 0);
+    const avgRating =
+      ratedServices.length > 0
+        ? (
+            ratedServices.reduce((sum, s) => sum + Number(s.rating), 0) /
+            ratedServices.length
+          ).toFixed(1)
+        : '5.0';
+
+    const activeUsersCount = users.filter((u) => u.isActive).length;
+    const activeServicesCount = services.filter((s) => s.status === 'Activo').length;
+
+    return {
+      exchanges: String(exchangesCount),
+      hours: `${totalHours.toFixed(1)} h`,
+      rating: avgRating,
+      students: String(activeUsersCount),
+      activeServicesCount,
+    };
+  }, [scopedRequests, scopedTransactions, services, users]);
+
+  const dynamicCategories = useMemo(() => {
+    const serviceById = new Map(services.map((s) => [s.id, s]));
+    const rows = categories.map((cat) => {
+      const catServices = services.filter(
+        (s) => (s.category || '').toLowerCase() === (cat.name || '').toLowerCase()
+      );
+      const catServiceIds = new Set(catServices.map((s) => s.id));
+      const catRequests = scopedRequests.filter(
+        (r) =>
+          catServiceIds.has(r.serviceId) ||
+          (serviceById.get(r.serviceId)?.category || '').toLowerCase() ===
+            (cat.name || '').toLowerCase()
+      );
+      const catHours =
+        catRequests.reduce((sum, r) => sum + (Number(r.creditsCost) || 1), 0) ||
+        catServices.reduce((sum, s) => sum + (Number(s.creditsCost) || 1), 0);
+      const exchanges = catRequests.length || catServices.reduce((sum, s) => sum + (s.solicitudesCount || 0), 0);
+      const avgCatRating =
+        catServices.length > 0
+          ? (
+              catServices.reduce((sum, s) => sum + (Number(s.rating) || 4.5), 0) /
+              catServices.length
+            ).toFixed(1)
+          : '5.0';
+      return {
+        id: cat.id,
+        name: cat.name,
+        exchanges,
+        hours: Number(catHours.toFixed(1)),
+        rating: avgCatRating,
+        color: cat.colorHex || '#0084FF',
+      };
+    });
+
+    const maxExchanges = Math.max(...rows.map((r) => r.exchanges), 1);
+    return rows
+      .map((r) => ({
+        ...r,
+        pct: Math.max(r.exchanges > 0 ? 12 : 4, Math.round((r.exchanges / maxExchanges) * 100)),
+      }))
+      .sort((a, b) => b.exchanges - a.exchanges);
+  }, [categories, services, scopedRequests]);
+
+  const dynamicUsers = useMemo(() => {
+    const sorted = [...users].sort(
+      (a, b) =>
+        (Number(b.earnedCredits) || 0) +
+        (Number(b.servicesCompleted) || 0) -
+        ((Number(a.earnedCredits) || 0) + (Number(a.servicesCompleted) || 0))
+    );
+    const maxScore = Math.max(
+      ...sorted.map((u) => Number(u.earnedCredits) || Number(u.servicesCompleted) || 1),
+      1
+    );
+    return sorted.map((u, idx) => {
+      const tintObj = USER_TINTS[idx % USER_TINTS.length];
+      const initials = (u.name || 'UP')
+        .split(' ')
+        .slice(0, 2)
+        .map((w) => w[0])
+        .join('')
+        .toUpperCase();
+      const score = Number(u.earnedCredits) || Number(u.servicesCompleted) || 0;
+      return {
+        id: u.id,
+        rank: String(idx + 1).padStart(2, '0'),
+        initials,
+        name: u.name,
+        career: u.career || 'Estudiante UPQ',
+        hoursShared: Number(u.earnedCredits || 0).toFixed(1),
+        credits: `${Number(u.credits || 0).toFixed(1)} cr`,
+        rating: Number(u.rating || 5).toFixed(1),
+        pct: Math.max(8, Math.round((score / maxScore) * 100)),
+        active: Boolean(u.isActive),
+        tint: tintObj.tint,
+        tintText: tintObj.text,
+      };
+    });
+  }, [users]);
+
+  const dynamicRequestsBreakdown = useMemo(() => {
+    const completed = scopedRequests.filter(
+      (r) => r.status === 'Completada' || r.status === 'Aceptada'
+    ).length;
+    const pending = scopedRequests.filter((r) => r.status === 'Pendiente').length;
+    const rejected = scopedRequests.filter((r) => r.status === 'Rechazada').length;
+    const cancelled = scopedRequests.filter((r) => r.status === 'Cancelada').length;
+    const total = Math.max(1, completed + pending + rejected + cancelled);
+
+    return [
+      {
+        id: 'r1',
+        label: 'Aceptadas y Completadas',
+        count: completed,
+        pct: Math.round((completed / total) * 100),
+        color: '#10B981',
+      },
+      {
+        id: 'r2',
+        label: 'En Espera / Pendientes',
+        count: pending,
+        pct: Math.round((pending / total) * 100),
+        color: '#F59E0B',
+      },
+      {
+        id: 'r3',
+        label: 'Rechazadas (Crédito Devuelto)',
+        count: rejected,
+        pct: Math.round((rejected / total) * 100),
+        color: '#EF4444',
+      },
+      {
+        id: 'r4',
+        label: 'Canceladas por Solicitante',
+        count: cancelled,
+        pct: Math.round((cancelled / total) * 100),
+        color: '#94A3B8',
+      },
+    ];
+  }, [scopedRequests]);
+
   const query = searchQuery.trim().toLowerCase();
 
-  const filteredCategories = periodDataset.categories.filter((cat) =>
+  const filteredCategories = dynamicCategories.filter((cat) =>
     cat.name.toLowerCase().includes(query)
   );
 
-  const filteredUsers = USERS_STATS.filter((u) => {
+  const filteredUsers = dynamicUsers.filter((u) => {
     if (onlyActive && !u.active) return false;
     if (!query) return true;
     return (
@@ -172,7 +259,7 @@ export const AdminReportsScreen = ({ onNavigate, onBack }) => {
     );
   });
 
-  const filteredRequests = REQUESTS_BREAKDOWN.filter((r) =>
+  const filteredRequests = dynamicRequestsBreakdown.filter((r) =>
     r.label.toLowerCase().includes(query)
   );
 
@@ -183,20 +270,39 @@ export const AdminReportsScreen = ({ onNavigate, onBack }) => {
   const showUsers = selectedModule === 'all' || selectedModule === 'users';
   const showRequests = selectedModule === 'all' || selectedModule === 'requests';
 
+  const openReportScreen = (target) => {
+    const periodObj = PERIODS.find((p) => p.id === selectedPeriod) || PERIODS[0];
+    const moduleReportType =
+      selectedModule === 'categories'
+        ? 'Categorías y Demanda'
+        : selectedModule === 'users'
+          ? 'Ranking de Alumnos'
+          : 'Actividad y Créditos';
+    if (app?.setReportConfig) {
+      app.setReportConfig({
+        ...(app.reportConfig || {}),
+        period: periodObj.configLabel,
+        reportType: moduleReportType,
+        format: app.reportConfig?.format || 'PDF Ejecutivo',
+        includeCharts: true,
+        includeAudit: true,
+        folio: `REP-2026-${String(transactions.length + requests.length + 1).padStart(3, '0')}`,
+      });
+    }
+    if (onNavigate) onNavigate(target);
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
       <View style={styles.mainLayout}>
-        {/* Left Sidebar */}
         <AdminSidebar activeScreen="adminReports" onNavigate={onNavigate} />
 
-        {/* Main Content */}
         <ScrollView
           style={styles.contentScroll}
           contentContainerStyle={styles.scrollPadding}
           showsVerticalScrollIndicator={false}
         >
-          {/* Clean Top Header */}
           <View style={styles.headerRow}>
             <View style={styles.headerLeft}>
               {onBack ? (
@@ -206,18 +312,17 @@ export const AdminReportsScreen = ({ onNavigate, onBack }) => {
               ) : null}
               <View style={{ flex: 1 }}>
                 <Text style={styles.headerTitle}>Reportes</Text>
-                <Text style={styles.headerSubtitle}>Analítica · VAICTAM UPQ</Text>
+                <Text style={styles.headerSubtitle}>Analítica en vivo · VAICTAM UPQ</Text>
               </View>
             </View>
             <Pressable
               style={({ pressed }) => [styles.headerExportBtn, pressed && styles.pressed]}
-              onPress={() => onNavigate && onNavigate('adminGenerateReport')}
+              onPress={() => openReportScreen('adminGenerateReport')}
             >
               <Text style={styles.headerExportText}>+ Exportar</Text>
             </Pressable>
           </View>
 
-          {/* Period Selector Row */}
           <View style={styles.periodSegmented}>
             {PERIODS.map((p) => {
               const active = selectedPeriod === p.id;
@@ -235,17 +340,16 @@ export const AdminReportsScreen = ({ onNavigate, onBack }) => {
             })}
           </View>
 
-          {/* Global KPI 2x2 Summary Grid */}
           <View style={styles.kpiSection}>
             <View style={styles.kpiRow}>
               <View style={styles.kpiCard}>
-                <Text style={styles.kpiLabel}>Intercambios</Text>
-                <Text style={styles.kpiValue}>{periodDataset.kpis.exchanges}</Text>
-                <Text style={styles.kpiMetaGreen}>{periodDataset.kpis.delta} vs periodo ant.</Text>
+                <Text style={styles.kpiLabel}>Sesiones Completadas</Text>
+                <Text style={styles.kpiValue}>{kpis.exchanges}</Text>
+                <Text style={styles.kpiMetaGreen}>{kpis.activeServicesCount} servicios activos</Text>
               </View>
               <View style={styles.kpiCard}>
-                <Text style={styles.kpiLabel}>Horas Totales</Text>
-                <Text style={[styles.kpiValue, { color: '#0F766E' }]}>{periodDataset.kpis.hours}</Text>
+                <Text style={styles.kpiLabel}>Horas Movilizadas</Text>
+                <Text style={[styles.kpiValue, { color: '#0F766E' }]}>{kpis.hours}</Text>
                 <Text style={styles.kpiMeta}>1 hora = 1 crédito</Text>
               </View>
             </View>
@@ -254,20 +358,19 @@ export const AdminReportsScreen = ({ onNavigate, onBack }) => {
               <View style={styles.kpiCard}>
                 <Text style={styles.kpiLabel}>Calificación</Text>
                 <View style={styles.ratingKpiRow}>
-                  <Text style={[styles.kpiValue, { color: '#D97706' }]}>{periodDataset.kpis.rating}</Text>
+                  <Text style={[styles.kpiValue, { color: '#D97706' }]}>{kpis.rating}</Text>
                   <Lucide name="star" size={16} color="#D97706" />
                 </View>
-                <Text style={styles.kpiMeta}>Promedio general</Text>
+                <Text style={styles.kpiMeta}>Promedio servicios</Text>
               </View>
               <View style={styles.kpiCard}>
-                <Text style={styles.kpiLabel}>Alumnos</Text>
-                <Text style={[styles.kpiValue, { color: '#0084FF' }]}>{periodDataset.kpis.students}</Text>
-                <Text style={styles.kpiMeta}>Participantes UPQ</Text>
+                <Text style={styles.kpiLabel}>Alumnos Activos</Text>
+                <Text style={[styles.kpiValue, { color: '#0084FF' }]}>{kpis.students}</Text>
+                <Text style={styles.kpiMeta}>de {users.length} registrados</Text>
               </View>
             </View>
           </View>
 
-          {/* Ordered Module Tabs + Search Filter */}
           <View style={styles.controlsBlock}>
             <View style={styles.moduleSegmented}>
               {MODULES.map((m) => {
@@ -303,7 +406,6 @@ export const AdminReportsScreen = ({ onNavigate, onBack }) => {
             </View>
           </View>
 
-          {/* Section 1: Categorías */}
           {showCategories ? (
             <View style={styles.sectionCard}>
               <View style={styles.sectionHeaderRow}>
@@ -314,7 +416,6 @@ export const AdminReportsScreen = ({ onNavigate, onBack }) => {
                 <Text style={styles.sectionCountMeta}>{filteredCategories.length} áreas</Text>
               </View>
 
-              {/* Stacked Proportion Bar */}
               {filteredCategories.length > 0 ? (
                 <View style={styles.stackedTrack}>
                   {filteredCategories.map((cat) => (
@@ -323,7 +424,7 @@ export const AdminReportsScreen = ({ onNavigate, onBack }) => {
                       style={[
                         styles.stackedSegment,
                         {
-                          flex: cat.exchanges / totalCatExchanges,
+                          flex: Math.max(0.05, cat.exchanges / totalCatExchanges),
                           backgroundColor: cat.color,
                         },
                       ]}
@@ -350,7 +451,7 @@ export const AdminReportsScreen = ({ onNavigate, onBack }) => {
                           <Text style={styles.catName}>{cat.name}</Text>
                         </View>
                         <Text style={styles.catMetrics}>
-                          {cat.exchanges} interc. · {cat.hours} h
+                          {cat.exchanges} solic. · {cat.hours} h
                         </Text>
                       </View>
 
@@ -376,7 +477,6 @@ export const AdminReportsScreen = ({ onNavigate, onBack }) => {
             </View>
           ) : null}
 
-          {/* Section 2: Usuarios */}
           {showUsers ? (
             <View style={styles.sectionCard}>
               <View style={styles.sectionHeaderRow}>
@@ -409,7 +509,12 @@ export const AdminReportsScreen = ({ onNavigate, onBack }) => {
                         idx < filteredUsers.length - 1 && styles.rowDivider,
                         pressed && { opacity: 0.75 },
                       ]}
-                      onPress={() => onNavigate && onNavigate('adminUserDetail')}
+                      onPress={() => {
+                        if (app?.setSelectedAdminUserId) {
+                          app.setSelectedAdminUserId(user.id);
+                        }
+                        if (onNavigate) onNavigate('adminUserDetail');
+                      }}
                     >
                       <View style={styles.userMainRow}>
                         <Text style={styles.userRank}>{user.rank}</Text>
@@ -461,7 +566,6 @@ export const AdminReportsScreen = ({ onNavigate, onBack }) => {
             </View>
           ) : null}
 
-          {/* Section 3: Solicitudes */}
           {showRequests ? (
             <View style={styles.sectionCard}>
               <View style={styles.sectionHeaderRow}>
@@ -472,15 +576,14 @@ export const AdminReportsScreen = ({ onNavigate, onBack }) => {
                 <Text style={styles.sectionCountMeta}>{totalRequestsCount} total</Text>
               </View>
 
-              {/* Segmented Status Distribution Bar */}
-              {filteredRequests.length > 0 ? (
+              {filteredRequests.length > 0 && totalRequestsCount > 0 ? (
                 <View style={styles.stackedTrack}>
                   {filteredRequests.map((req) => (
                     <View
                       key={req.id}
                       style={[
                         styles.stackedSegment,
-                        { flex: req.pct, backgroundColor: req.color },
+                        { flex: Math.max(0.01, req.pct), backgroundColor: req.color },
                       ]}
                     />
                   ))}
@@ -513,20 +616,19 @@ export const AdminReportsScreen = ({ onNavigate, onBack }) => {
             </View>
           ) : null}
 
-          {/* Action Footer */}
           <View style={styles.actionsRow}>
             <Pressable
               style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
-              onPress={() => onNavigate && onNavigate('adminGenerateReport')}
+              onPress={() => openReportScreen('adminGenerateReport')}
             >
               <Text style={styles.primaryBtnText}>Generar Reporte</Text>
             </Pressable>
 
             <Pressable
               style={({ pressed }) => [styles.secondaryBtn, pressed && styles.pressed]}
-              onPress={() => onNavigate && onNavigate('adminReportPreview')}
+              onPress={() => openReportScreen('adminReportPreview')}
             >
-              <Text style={styles.secondaryBtnText}>Vista Previa PDF</Text>
+              <Text style={styles.secondaryBtnText}>Vista Previa</Text>
             </Pressable>
           </View>
         </ScrollView>
@@ -543,44 +645,6 @@ const styles = StyleSheet.create({
   mainLayout: {
     flex: 1,
     flexDirection: 'row',
-  },
-  sidebar: {
-    width: 64,
-    backgroundColor: '#F8FAFC',
-    borderRightWidth: 1,
-    borderRightColor: '#E2E8F0',
-    paddingVertical: 14,
-    alignItems: 'center',
-    gap: 14,
-  },
-  sideItem: {
-    alignItems: 'center',
-    paddingVertical: 6,
-    width: '100%',
-  },
-  sideItemActive: {
-    borderLeftWidth: 3,
-    borderLeftColor: '#0084FF',
-    backgroundColor: '#EFF6FF',
-  },
-  sideIcon: {
-    fontSize: 17,
-    marginBottom: 2,
-  },
-  sideLabel: {
-    fontSize: 8,
-    color: '#64748B',
-    textAlign: 'center',
-  },
-  sideLabelActive: {
-    color: '#0084FF',
-    fontWeight: '700',
-  },
-  sideItemBottom: {
-    marginTop: 'auto',
-    borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
-    paddingTop: 10,
   },
   contentScroll: {
     flex: 1,
@@ -605,12 +669,6 @@ const styles = StyleSheet.create({
   },
   backBtn: {
     paddingRight: 4,
-  },
-  backChevron: {
-    fontSize: 26,
-    color: '#0F172A',
-    fontWeight: '300',
-    lineHeight: 26,
   },
   headerTitle: {
     fontSize: 18,
@@ -748,9 +806,6 @@ const styles = StyleSheet.create({
     height: 38,
     gap: 6,
   },
-  searchGlyph: {
-    fontSize: 12,
-  },
   searchInput: {
     flex: 1,
     fontSize: 12,
@@ -758,11 +813,6 @@ const styles = StyleSheet.create({
   },
   clearBtn: {
     padding: 4,
-  },
-  clearBtnText: {
-    fontSize: 11,
-    color: '#94A3B8',
-    fontWeight: '700',
   },
   sectionCard: {
     backgroundColor: '#FFFFFF',

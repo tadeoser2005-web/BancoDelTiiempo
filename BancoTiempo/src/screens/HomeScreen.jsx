@@ -9,7 +9,7 @@ import {
     ScrollView,
 } from 'react-native';
 import { Lucide } from '@react-native-vector-icons/lucide';
-import { colors } from '../styles/theme.js';
+import { colors } from '../../components/theme.js';
 import { useApp } from '../../components/AppContext.jsx';
 
 export const HomeScreen = ({
@@ -18,8 +18,8 @@ export const HomeScreen = ({
                            }) => {
     const app = useApp();
     const user = app?.currentUser;
-    const credits = userCredits ?? user?.credits ?? 8.5;
-    const firstName = user?.name ? user.name.split(' ')[0] : 'Max';
+    const credits = userCredits ?? user?.credits ?? 0;
+    const firstName = user?.name ? user.name.split(' ')[0] : 'Alumno';
     const initials = user?.name
         ? user.name
               .split(' ')
@@ -27,11 +27,24 @@ export const HomeScreen = ({
               .map((w) => w[0])
               .join('')
               .toUpperCase()
-        : 'MB';
+        : 'UP';
 
-    const recommendedServices = (app?.services || [])
-        .filter((s) => s.status === 'Activo')
-        .slice(0, 3);
+    const activeServices = (app?.services || []).filter((s) => s.status === 'Activo');
+    const othersServices = user
+        ? activeServices.filter((s) => s.providerId !== user.id)
+        : activeServices;
+    const recommendedServices = (othersServices.length > 0 ? othersServices : activeServices).slice(0, 3);
+
+    const userRequests = (app?.requests || []).filter(
+        (r) => user && (r.requesterId === user.id || r.providerId === user.id)
+    );
+    const pendingReceivedCount = userRequests.filter(
+        (r) => user && r.providerId === user.id && r.status === 'Pendiente'
+    ).length;
+    const activeExchange = userRequests.find((r) => r.status === 'Aceptada');
+    const unratedCompleted = userRequests.find(
+        (r) => user && r.requesterId === user.id && r.status === 'Completada' && !r.rated
+    );
 
     const openService = (serviceId) => {
         if (app?.setSelectedServiceId) {
@@ -40,6 +53,20 @@ export const HomeScreen = ({
         if (onNavigate) {
             onNavigate('serviceDetail');
         }
+    };
+
+    const openActiveExchange = () => {
+        if (activeExchange && app?.setActiveExchangeId) {
+            app.setActiveExchangeId(activeExchange.id);
+        }
+        if (onNavigate) onNavigate('activeExchange');
+    };
+
+    const openPendingRating = () => {
+        if (unratedCompleted && app?.setActiveExchangeId) {
+            app.setActiveExchangeId(unratedCompleted.id);
+        }
+        if (onNavigate) onNavigate('rate');
     };
 
     return (
@@ -79,6 +106,40 @@ export const HomeScreen = ({
                     <Text style={styles.creditsEquiv}>1 hora = 1 crédito</Text>
                 </TouchableOpacity>
 
+                {activeExchange ? (
+                    <TouchableOpacity
+                        style={styles.activeBanner}
+                        activeOpacity={0.85}
+                        onPress={openActiveExchange}
+                    >
+                        <Lucide name="clock" size={18} color="#047857" />
+                        <View style={{ flex: 1 }}>
+                            <Text style={styles.activeBannerTitle}>Intercambio en progreso</Text>
+                            <Text style={styles.activeBannerSub} numberOfLines={1}>
+                                {activeExchange.serviceTitle} · Toca para concluir
+                            </Text>
+                        </View>
+                        <Lucide name="chevron-right" size={18} color="#047857" />
+                    </TouchableOpacity>
+                ) : unratedCompleted ? (
+                    <TouchableOpacity
+                        style={[styles.activeBanner, { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' }]}
+                        activeOpacity={0.85}
+                        onPress={openPendingRating}
+                    >
+                        <Lucide name="star" size={18} color="#D97706" />
+                        <View style={{ flex: 1 }}>
+                            <Text style={[styles.activeBannerTitle, { color: '#92400E' }]}>
+                                Calificación pendiente
+                            </Text>
+                            <Text style={[styles.activeBannerSub, { color: '#B45309' }]} numberOfLines={1}>
+                                {unratedCompleted.serviceTitle} · Toca para calificar
+                            </Text>
+                        </View>
+                        <Lucide name="chevron-right" size={18} color="#D97706" />
+                    </TouchableOpacity>
+                ) : null}
+
                 <View style={styles.actionsRow}>
                     <TouchableOpacity
                         style={styles.actionBtn}
@@ -109,6 +170,11 @@ export const HomeScreen = ({
                     >
                         <View style={styles.actionIconBox}>
                             <Lucide name="mail" size={22} color="#0284C7" />
+                            {pendingReceivedCount > 0 ? (
+                                <View style={styles.badgeDot}>
+                                    <Text style={styles.badgeDotText}>{pendingReceivedCount}</Text>
+                                </View>
+                            ) : null}
                         </View>
                         <Text style={styles.actionLabel}>Mis solicitudes</Text>
                     </TouchableOpacity>
@@ -349,6 +415,45 @@ const styles = StyleSheet.create({
         padding: 10,
         alignItems: 'center',
         justifyContent: 'center',
+    },
+    activeBanner: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#ECFDF5',
+        borderWidth: 1,
+        borderColor: '#A7F3D0',
+        borderRadius: 16,
+        paddingHorizontal: 14,
+        paddingVertical: 11,
+        marginBottom: 18,
+        gap: 10,
+    },
+    activeBannerTitle: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#065F46',
+    },
+    activeBannerSub: {
+        fontSize: 11,
+        color: '#047857',
+        marginTop: 1,
+    },
+    badgeDot: {
+        position: 'absolute',
+        top: -4,
+        right: -4,
+        minWidth: 18,
+        height: 18,
+        borderRadius: 9,
+        backgroundColor: '#EF4444',
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingHorizontal: 4,
+    },
+    badgeDotText: {
+        color: '#FFFFFF',
+        fontSize: 10,
+        fontWeight: '800',
     },
 });
 

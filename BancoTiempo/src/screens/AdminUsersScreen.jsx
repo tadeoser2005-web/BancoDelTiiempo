@@ -22,6 +22,7 @@ export const AdminUsersScreen = ({ onNavigate }) => {
     const [searchQuery, setSearchQuery] = useState('');
     const [activeFilter, setActiveFilter] = useState('todos');
     const [confirmUser, setConfirmUser] = useState(null);
+    const [errorMsg, setErrorMsg] = useState('');
 
     const adminsCount = users.filter((u) => u.isAdmin).length;
     const regularCount = users.filter((u) => !u.isAdmin).length;
@@ -59,9 +60,34 @@ export const AdminUsersScreen = ({ onNavigate }) => {
         }
     };
 
-    const confirmDeactivate = () => {
+    const handleToggleRole = async (userId) => {
+        if (!app?.adminToggleUserRole) return;
+        const res = await app.adminToggleUserRole(userId);
+        if (res && !res.ok) {
+            setErrorMsg(res.error || 'No se pudo cambiar el rol del usuario.');
+        } else {
+            setErrorMsg('');
+        }
+    };
+
+    const handleToggleActive = async (userId) => {
+        if (!app?.adminToggleUserActive) return;
+        const res = await app.adminToggleUserActive(userId);
+        if (res && !res.ok) {
+            setErrorMsg(res.error || 'No se pudo actualizar el estado del usuario.');
+        } else {
+            setErrorMsg('');
+        }
+    };
+
+    const confirmDeactivate = async () => {
         if (confirmUser && app?.adminDeactivateUser) {
-            app.adminDeactivateUser(confirmUser.id);
+            const res = await app.adminDeactivateUser(confirmUser.id);
+            if (res && !res.ok) {
+                setErrorMsg(res.error || 'No se pudo dar de baja al usuario.');
+            } else {
+                setErrorMsg('');
+            }
         }
         setConfirmUser(null);
     };
@@ -118,7 +144,7 @@ export const AdminUsersScreen = ({ onNavigate }) => {
                         </View>
                         <Switch
                             value={item.isAdmin}
-                            onValueChange={() => app?.adminToggleUserRole && app.adminToggleUserRole(item.id)}
+                            onValueChange={() => handleToggleRole(item.id)}
                             trackColor={{ false: '#CBD5E1', true: '#4F46E5' }}
                             thumbColor="#FFFFFF"
                         />
@@ -137,7 +163,7 @@ export const AdminUsersScreen = ({ onNavigate }) => {
                         </View>
                         <Switch
                             value={item.isActive}
-                            onValueChange={() => app?.adminToggleUserActive && app.adminToggleUserActive(item.id)}
+                            onValueChange={() => handleToggleActive(item.id)}
                             trackColor={{ false: '#CBD5E1', true: '#22C55E' }}
                             thumbColor="#FFFFFF"
                         />
@@ -151,7 +177,7 @@ export const AdminUsersScreen = ({ onNavigate }) => {
                             styles.actionChipBtn,
                             item.isAdmin ? styles.btnDemote : styles.btnPromote,
                         ]}
-                        onPress={() => app?.adminToggleUserRole && app.adminToggleUserRole(item.id)}
+                        onPress={() => handleToggleRole(item.id)}
                     >
                         <Text
                             style={[
@@ -219,6 +245,8 @@ export const AdminUsersScreen = ({ onNavigate }) => {
                             <Text style={styles.addBtnText}>+ Nuevo</Text>
                         </Pressable>
                     </View>
+
+                    {errorMsg ? <Text style={styles.errorBanner}>{errorMsg}</Text> : null}
 
                     {/* Mini Stats */}
                     <View style={styles.statsRow}>
@@ -371,6 +399,17 @@ const styles = StyleSheet.create({
         color: '#FFFFFF',
         fontSize: 11,
         fontWeight: '700',
+    },
+    errorBanner: {
+        backgroundColor: '#FEE2E2',
+        borderWidth: 1,
+        borderColor: '#FECACA',
+        color: '#DC2626',
+        padding: 9,
+        borderRadius: 12,
+        fontSize: 11,
+        fontWeight: '600',
+        textAlign: 'center',
     },
     statsRow: {
         flexDirection: 'row',

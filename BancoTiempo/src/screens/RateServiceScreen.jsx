@@ -12,7 +12,7 @@ import {
     Platform,
 } from 'react-native';
 import { Lucide } from '@react-native-vector-icons/lucide';
-import { colors } from '../styles/theme.js';
+import { colors } from '../../components/theme.js';
 import { useApp } from '../../components/AppContext.jsx';
 
 export const RateServiceScreen = ({
@@ -21,16 +21,28 @@ export const RateServiceScreen = ({
                                       onBack,
                                   }) => {
     const app = useApp();
+    const allRequests = app?.requests || [];
+    const currentUserId = app?.currentUser?.id;
+    const isAdmin = Boolean(app?.currentUser?.isAdmin);
+
+    const completedList = allRequests.filter(
+        (r) =>
+            r.status === 'Completada' &&
+            (!currentUserId || isAdmin || r.requesterId === currentUserId || r.providerId === currentUserId)
+    );
     const exchange =
-        (app?.requests || []).find((r) => r.id === app?.activeExchangeId) ||
-        (app?.requests || []).find((r) => r.status === 'Completada') ||
-        (app?.requests || [])[0];
+        completedList.find((r) => r.id === app?.activeExchangeId) ||
+        completedList.find((r) => !r.rated) ||
+        completedList[0] ||
+        null;
 
     const [rating, setRating] = useState(0);
     const [comments, setComments] = useState('');
     const [errorMsg, setErrorMsg] = useState('');
+    const [successMsg, setSuccessMsg] = useState('');
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
-    const providerName = exchange?.providerName || 'Ramiro Ramirez';
+    const providerName = exchange?.providerName || 'Prestador';
     const initials = providerName
         .split(' ')
         .slice(0, 2)
@@ -38,7 +50,8 @@ export const RateServiceScreen = ({
         .join('')
         .toUpperCase();
 
-    const handleSubmit = () => {
+    const handleSubmit = async () => {
+        if (!exchange || isSubmitting) return;
         if (rating < 1) {
             const err = 'Por favor selecciona una calificación de 1 a 5 estrellas.';
             setErrorMsg(err);
@@ -46,24 +59,30 @@ export const RateServiceScreen = ({
             return;
         }
 
-        if (exchange && app?.submitRating) {
-            const res = app.submitRating(exchange.id, rating, comments.trim());
-            if (!res.ok) {
-                setErrorMsg(res.error);
-                if (Platform.OS !== 'web') Alert.alert('Aviso', res.error);
-                return;
+        setIsSubmitting(true);
+        try {
+            if (app?.submitRating) {
+                const res = await app.submitRating(exchange.id, rating, comments.trim());
+                if (!res.ok) {
+                    setErrorMsg(res.error);
+                    if (Platform.OS !== 'web') Alert.alert('Aviso', res.error);
+                    return;
+                }
             }
-        }
 
-        setErrorMsg('');
-        if (onSubmitRating) {
-            onSubmitRating(rating, comments);
-        }
-        if (Platform.OS !== 'web') {
-            Alert.alert('¡Gracias!', 'Tu calificación ha sido registrada con éxito.');
-        }
-        if (onNavigate) {
-            onNavigate('home');
+            setErrorMsg('');
+            setSuccessMsg('¡Gracias! Tu calificación fue registrada correctamente.');
+            if (onSubmitRating) {
+                onSubmitRating(rating, comments);
+            }
+            if (Platform.OS !== 'web') {
+                Alert.alert('¡Gracias!', 'Tu calificación ha sido registrada con éxito.');
+            }
+            setTimeout(() => {
+                if (onNavigate) onNavigate('home');
+            }, 600);
+        } finally {
+            setIsSubmitting(false);
         }
     };
 
@@ -77,63 +96,117 @@ export const RateServiceScreen = ({
                 </TouchableOpacity>
 
                 {errorMsg ? <Text style={styles.errorBanner}>{errorMsg}</Text> : null}
+                {successMsg ? <Text style={styles.successBanner}>{successMsg}</Text> : null}
 
-                <View style={styles.userSection}>
-                    <View style={styles.avatarCircle}>
-                        <Text style={styles.avatarInitials}>{initials}</Text>
+                {!exchange ? (
+                    <View style={styles.emptyCard}>
+                        <Lucide name="star" size={32} color="#94A3B8" />
+                        <Text style={styles.emptyTitle}>Sin intercambios por calificar</Text>
+                        <Text style={styles.emptySub}>
+                            Completa una sesión en "Intercambio Activo" para poder evaluar al prestador.
+                        </Text>
+                        {onNavigate ? (
+                            <TouchableOpacity
+                                style={styles.emptyBtn}
+                                onPress={() => onNavigate('requests')}
+                            >
+                                <Text style={styles.emptyBtnText}>Ver Mis Solicitudes</Text>
+                            </TouchableOpacity>
+                        ) : null}
                     </View>
-                    <Text style={styles.userName}>Califica a {providerName}</Text>
-                    {exchange?.serviceFullTitle ? (
-                        <Text style={styles.serviceSub}>{exchange.serviceFullTitle}</Text>
-                    ) : null}
-                </View>
+                ) : (
+                    <>
+                        <View style={styles.userSection}>
+                            <View style={styles.avatarCircle}>
+                                <Text style={styles.avatarInitials}>{initials}</Text>
+                            </View>
+                            <Text style={styles.userName}>
+                                {exchange.rated ? `Calificación para ${providerName}` : `Califica a ${providerName}`}
+                            </Text>
+                            {exchange.serviceFullTitle ? (
+                                <Text style={styles.serviceSub}>{exchange.serviceFullTitle}</Text>
+                            ) : null}
+                        </View>
 
-                {/* 5 Stars */}
-                <View style={styles.starsRow}>
-                    {[1, 2, 3, 4, 5].map((star) => (
-                        <TouchableOpacity
-                            key={star}
-                            onPress={() => {
-                                setRating(star);
-                                setErrorMsg('');
-                            }}
-                            activeOpacity={0.7}
-                            style={styles.starBtn}
-                        >
-                            <Lucide
-                                name="star"
-                                size={32}
-                                color={star <= rating ? '#F59E0B' : '#CBD5E1'}
-                                fill={star <= rating ? '#F59E0B' : 'none'}
-                            />
-                        </TouchableOpacity>
-                    ))}
-                </View>
+                        {exchange.rated ? (
+                            <View style={styles.alreadyRatedCard}>
+                                <View style={styles.starsRow}>
+                                    {[1, 2, 3, 4, 5].map((star) => (
+                                        <Lucide
+                                            key={star}
+                                            name="star"
+                                            size={28}
+                                            color={star <= (exchange.ratingGiven || 5) ? '#F59E0B' : '#CBD5E1'}
+                                            fill={star <= (exchange.ratingGiven || 5) ? '#F59E0B' : 'none'}
+                                        />
+                                    ))}
+                                </View>
+                                <Text style={styles.alreadyRatedText}>
+                                    Este intercambio ya fue calificado con {exchange.ratingGiven} / 5 estrellas.
+                                </Text>
+                                {exchange.ratingComment ? (
+                                    <Text style={styles.alreadyRatedComment}>"{exchange.ratingComment}"</Text>
+                                ) : null}
+                            </View>
+                        ) : (
+                            <>
+                                {/* 5 Stars */}
+                                <View style={styles.starsRow}>
+                                    {[1, 2, 3, 4, 5].map((star) => (
+                                        <TouchableOpacity
+                                            key={star}
+                                            onPress={() => {
+                                                setRating(star);
+                                                setErrorMsg('');
+                                            }}
+                                            activeOpacity={0.7}
+                                            style={styles.starBtn}
+                                        >
+                                            <Lucide
+                                                name="star"
+                                                size={32}
+                                                color={star <= rating ? '#F59E0B' : '#CBD5E1'}
+                                                fill={star <= rating ? '#F59E0B' : 'none'}
+                                            />
+                                        </TouchableOpacity>
+                                    ))}
+                                </View>
 
-                <Text style={styles.ratingHint}>
-                    {rating === 0
-                        ? 'Toca una estrella para calificar (obligatorio)'
-                        : `Calificación seleccionada: ${rating} de 5 estrellas`}
-                </Text>
+                                <Text style={styles.ratingHint}>
+                                    {rating === 0
+                                        ? 'Toca una estrella para calificar (obligatorio)'
+                                        : `Calificación seleccionada: ${rating} de 5 estrellas`}
+                                </Text>
 
-                <View style={styles.commentBox}>
-                    <Text style={styles.commentLabel}>Comentarios (Opcional)</Text>
-                    <TextInput
-                        style={styles.commentInput}
-                        value={comments}
-                        onChangeText={setComments}
-                        placeholder="Escribe tus comentarios sobre el intercambio..."
-                        placeholderTextColor="#94A3B8"
-                        multiline
-                        numberOfLines={4}
-                        textAlignVertical="top"
-                    />
-                </View>
+                                <View style={styles.commentBox}>
+                                    <Text style={styles.commentLabel}>Comentarios (Opcional)</Text>
+                                    <TextInput
+                                        style={styles.commentInput}
+                                        value={comments}
+                                        onChangeText={setComments}
+                                        placeholder="Escribe tus comentarios sobre el intercambio..."
+                                        placeholderTextColor="#94A3B8"
+                                        multiline
+                                        numberOfLines={4}
+                                        textAlignVertical="top"
+                                    />
+                                </View>
 
-                {/* Submit Button */}
-                <TouchableOpacity style={styles.submitBtn} activeOpacity={0.85} onPress={handleSubmit}>
-                    <Text style={styles.submitBtnText}>Enviar Calificación</Text>
-                </TouchableOpacity>
+                                {/* Submit Button */}
+                                <TouchableOpacity
+                                    style={[styles.submitBtn, isSubmitting && { opacity: 0.7 }]}
+                                    activeOpacity={0.85}
+                                    onPress={handleSubmit}
+                                    disabled={isSubmitting}
+                                >
+                                    <Text style={styles.submitBtnText}>
+                                        {isSubmitting ? 'Enviando...' : 'Enviar Calificación'}
+                                    </Text>
+                                </TouchableOpacity>
+                            </>
+                        )}
+                    </>
+                )}
             </ScrollView>
         </SafeAreaView>
     );
@@ -254,6 +327,74 @@ const styles = StyleSheet.create({
         color: '#FFFFFF',
         fontSize: 15,
         fontWeight: '600',
+    },
+    successBanner: {
+        width: '100%',
+        backgroundColor: '#DCFCE7',
+        color: '#15803D',
+        padding: 10,
+        borderRadius: 12,
+        fontSize: 12,
+        fontWeight: '600',
+        textAlign: 'center',
+        marginBottom: 14,
+    },
+    emptyCard: {
+        width: '100%',
+        backgroundColor: '#F8FAFC',
+        borderRadius: 18,
+        padding: 24,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        alignItems: 'center',
+        marginTop: 12,
+        gap: 10,
+    },
+    emptyTitle: {
+        fontSize: 16,
+        fontWeight: '700',
+        color: '#1E293B',
+        textAlign: 'center',
+    },
+    emptySub: {
+        fontSize: 13,
+        color: '#64748B',
+        textAlign: 'center',
+        lineHeight: 19,
+    },
+    emptyBtn: {
+        marginTop: 6,
+        backgroundColor: '#0084FF',
+        paddingHorizontal: 18,
+        paddingVertical: 10,
+        borderRadius: 20,
+    },
+    emptyBtnText: {
+        color: '#FFFFFF',
+        fontSize: 13,
+        fontWeight: '700',
+    },
+    alreadyRatedCard: {
+        width: '100%',
+        backgroundColor: '#F8FAFC',
+        borderRadius: 18,
+        padding: 20,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        alignItems: 'center',
+        gap: 10,
+    },
+    alreadyRatedText: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: '#334155',
+        textAlign: 'center',
+    },
+    alreadyRatedComment: {
+        fontSize: 12,
+        fontStyle: 'italic',
+        color: '#64748B',
+        textAlign: 'center',
     },
 });
 

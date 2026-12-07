@@ -1,5 +1,5 @@
 const EXPO_ROUTES = Object.freeze({
-  login: '/',
+  login: '/login',
   Registro: '/register',
   splash: '/splash',
   home: '/(tabs)',

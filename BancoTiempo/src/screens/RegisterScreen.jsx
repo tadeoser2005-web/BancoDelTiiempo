@@ -16,7 +16,7 @@ import {
   Modal,
 } from 'react-native';
 import { Lucide } from '@react-native-vector-icons/lucide';
-import { colors } from '../styles/theme.js';
+import { colors } from '../../components/theme.js';
 import { useApp } from '../../components/AppContext.jsx';
 
 export const RegisterScreen = ({ onRegister, onNavigate, onBack }) => {
@@ -33,7 +33,7 @@ export const RegisterScreen = ({ onRegister, onNavigate, onBack }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
 
-  const handleRegister = () => {
+  const handleRegister = async () => {
     if (!fullName.trim() || !studentId.trim() || !email.trim() || !career.trim() || !password) {
       const err = 'Todos los campos marcados con * son obligatorios.';
       setErrorMsg(err);
@@ -41,7 +41,6 @@ export const RegisterScreen = ({ onRegister, onNavigate, onBack }) => {
       return;
     }
 
-    // Regla de Negocio R10: Validación de correo con @
     if (!email.includes('@')) {
       const err = 'Por favor ingresa un correo institucional válido con @.';
       setErrorMsg(err);
@@ -73,10 +72,9 @@ export const RegisterScreen = ({ onRegister, onNavigate, onBack }) => {
     setErrorMsg('');
     setIsSubmitting(true);
 
-    setTimeout(() => {
-      setIsSubmitting(false);
+    try {
       if (app?.register) {
-        const res = app.register({
+        const res = await app.register({
           fullName: fullName.trim(),
           studentId: studentId.trim(),
           email: email.trim(),
@@ -101,7 +99,9 @@ export const RegisterScreen = ({ onRegister, onNavigate, onBack }) => {
         });
       }
       setShowSuccessModal(true);
-    }, 350);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (

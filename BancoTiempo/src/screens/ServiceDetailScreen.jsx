@@ -25,14 +25,18 @@ export const ServiceDetailScreen = ({
         (app?.services || [])[0];
 
     const requester = app?.actingUser || app?.currentUser;
-    const effectiveCredits = userCredits ?? requester?.credits ?? 8.5;
+    const effectiveCredits = userCredits ?? requester?.credits ?? 0;
     const isFavorite = (app?.currentUser?.favorites || []).includes(service?.id);
+    const isOwnService = Boolean(
+        app?.currentUser && service && service.providerId === app.currentUser.id && !app?.actingUser
+    );
 
     const [selectedDate, setSelectedDate] = useState('06/11/2026');
     const [selectedTime, setSelectedTime] = useState('14:00 - 15:00');
     const [message, setMessage] = useState('Hola, me gustaría agendar una asesoría para repasar el tema.');
     const [feedbackMsg, setFeedbackMsg] = useState('');
     const [errorMsg, setErrorMsg] = useState('');
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     if (!service) return null;
 
@@ -43,7 +47,32 @@ export const ServiceDetailScreen = ({
         .join('')
         .toUpperCase();
 
-    const handleRequestService = () => {
+    const hasEnoughCredits = effectiveCredits >= service.creditsCost;
+    const isServiceActive = service.status === 'Activo';
+
+    const handleToggleOwnStatus = async () => {
+        if (!app?.toggleOwnServiceStatus || isSubmitting) return;
+        setIsSubmitting(true);
+        try {
+            const res = await app.toggleOwnServiceStatus(service.id);
+            if (!res.ok) {
+                setErrorMsg(res.error);
+                setFeedbackMsg('');
+                return;
+            }
+            setErrorMsg('');
+            setFeedbackMsg(
+                res.status === 'Pausado'
+                    ? 'Servicio pausado temporalmente. Ya no aparecerá en Explorar.'
+                    : 'Servicio reactivado y visible nuevamente en Explorar.'
+            );
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    const handleRequestService = async () => {
+        if (isSubmitting) return;
         if (!selectedDate.trim() || !selectedTime.trim()) {
             const err = 'Por favor indica fecha y horario tentativo.';
             setErrorMsg(err);
@@ -51,30 +80,35 @@ export const ServiceDetailScreen = ({
         }
 
         if (app?.createRequest) {
-            const res = app.createRequest({
-                serviceId: service.id,
-                date: selectedDate,
-                time: selectedTime,
-                message,
-            });
-            if (!res.ok) {
-                setErrorMsg(res.error);
-                setFeedbackMsg('');
-                if (Platform.OS !== 'web') Alert.alert('No se pudo solicitar', res.error);
-                return;
+            setIsSubmitting(true);
+            try {
+                const res = await app.createRequest({
+                    serviceId: service.id,
+                    date: selectedDate,
+                    time: selectedTime,
+                    message,
+                });
+                if (!res.ok) {
+                    setErrorMsg(res.error);
+                    setFeedbackMsg('');
+                    if (Platform.OS !== 'web') Alert.alert('No se pudo solicitar', res.error);
+                    return;
+                }
+                setErrorMsg('');
+                const successTxt = `Solicitud enviada. Se retuvieron ${service.creditsCost} crédito(s) de ${res.requester.name}.`;
+                setFeedbackMsg(successTxt);
+                if (Platform.OS !== 'web') Alert.alert('¡Solicitud Enviada!', successTxt);
+                setTimeout(() => {
+                    if (onNavigate) onNavigate('requests');
+                }, 600);
+            } finally {
+                setIsSubmitting(false);
             }
-            setErrorMsg('');
-            const successTxt = `Solicitud enviada. Se retuvieron ${service.creditsCost} crédito(s) de ${res.requester.name}.`;
-            setFeedbackMsg(successTxt);
-            if (Platform.OS !== 'web') Alert.alert('¡Solicitud Enviada!', successTxt);
-            setTimeout(() => {
-                if (onNavigate) onNavigate('requests');
-            }, 600);
             return;
         }
 
         if (effectiveCredits < service.creditsCost) {
-            Alert.alert('Créditos Insuficientes', 'No cuentas con créditos suficientes.');
+            setErrorMsg('No cuentas con créditos suficientes.');
             return;
         }
         if (onNavigate) onNavigate('requests');
@@ -177,60 +211,123 @@ export const ServiceDetailScreen = ({
                     <Text style={styles.descriptionText}>{service.description}</Text>
                 </View>
 
-                <View style={styles.sectionCard}>
-                    <Text style={styles.sectionHeader}>Proponer Fecha y Horario</Text>
+                {isOwnService ? (
+                    <View style={styles.ownerCard}>
+                        <Text style={styles.ownerTitle}>Este es tu servicio publicado</Text>
+                        <Text style={styles.ownerSub}>
+                            Estado actual: {service.status}. Como prestador puedes pausarlo o reactivarlo cuando lo necesites.
+                        </Text>
+                        {service.status !== 'Inactivo' ? (
+                            <TouchableOpacity
+                                style={[
+                                    styles.ownerActionBtn,
+                                    service.status === 'Activo' ? styles.ownerPauseBtn : styles.ownerResumeBtn,
+                                ]}
+                                activeOpacity={0.85}
+                                onPress={handleToggleOwnStatus}
+                                disabled={isSubmitting}
+                            >
+                                <Text style={styles.ownerActionText}>
+                                    {service.status === 'Activo' ? 'Pausar Servicio' : 'Reactivar Servicio'}
+                                </Text>
+                            </TouchableOpacity>
+                        ) : (
+                            <Text style={styles.ownerInactiveText}>
+                                Servicio dado de baja por administración.
+                            </Text>
+                        )}
+                    </View>
+                ) : (
+                    <>
+                        {!isServiceActive ? (
+                            <View style={styles.warningCard}>
+                                <Text style={styles.warningCardText}>
+                                    Este servicio está actualmente "{service.status}" y no acepta nuevas solicitudes.
+                                </Text>
+                            </View>
+                        ) : null}
 
-                    <Text style={styles.fieldLabel}>Fecha tentativa de sesión</Text>
-                    <TextInput
-                        style={styles.inputField}
-                        value={selectedDate}
-                        onChangeText={setSelectedDate}
-                        placeholder="DD/MM/AAAA"
-                    />
+                        {isServiceActive && !hasEnoughCredits ? (
+                            <View style={styles.warningCard}>
+                                <Text style={styles.warningCardText}>
+                                    Saldo insuficiente ({effectiveCredits} h disponibles de {service.creditsCost} h requeridas). Comparte un servicio primero para ganar créditos.
+                                </Text>
+                            </View>
+                        ) : null}
 
-                    <Text style={styles.fieldLabel}>Horario deseado</Text>
-                    <TextInput
-                        style={styles.inputField}
-                        value={selectedTime}
-                        onChangeText={setSelectedTime}
-                        placeholder="Ej. 14:00 - 15:00"
-                    />
+                        <View style={styles.sectionCard}>
+                            <Text style={styles.sectionHeader}>Proponer Fecha y Horario</Text>
 
-                    <Text style={styles.fieldLabel}>Mensaje o temas específicos</Text>
-                    <TextInput
-                        style={[styles.inputField, styles.textArea]}
-                        value={message}
-                        onChangeText={setMessage}
-                        multiline
-                        numberOfLines={3}
-                        placeholder="Describe qué tema te gustaría repasar..."
-                    />
-                </View>
+                            <Text style={styles.fieldLabel}>Fecha tentativa de sesión</Text>
+                            <TextInput
+                                style={styles.inputField}
+                                value={selectedDate}
+                                onChangeText={setSelectedDate}
+                                placeholder="DD/MM/AAAA"
+                            />
 
-                <View style={styles.rulesCallout}>
-                    <Text style={styles.rulesCalloutTitle}>Protección de Créditos:</Text>
-                    <Text style={styles.rulesCalloutText}>
-                        Al presionar "Solicitar Servicio", el sistema retendrá {service.creditsCost} crédito(s) en garantía. No se transferirán al prestador hasta que la sesión sea completada.
-                    </Text>
-                </View>
+                            <Text style={styles.fieldLabel}>Horario deseado</Text>
+                            <TextInput
+                                style={styles.inputField}
+                                value={selectedTime}
+                                onChangeText={setSelectedTime}
+                                placeholder="Ej. 14:00 - 15:00"
+                            />
+
+                            <Text style={styles.fieldLabel}>Mensaje o temas específicos</Text>
+                            <TextInput
+                                style={[styles.inputField, styles.textArea]}
+                                value={message}
+                                onChangeText={setMessage}
+                                multiline
+                                numberOfLines={3}
+                                placeholder="Describe qué tema te gustaría repasar..."
+                            />
+                        </View>
+
+                        <View style={styles.rulesCallout}>
+                            <Text style={styles.rulesCalloutTitle}>Protección de Créditos:</Text>
+                            <Text style={styles.rulesCalloutText}>
+                                Al presionar "Solicitar Servicio", el sistema retendrá {service.creditsCost} crédito(s) en garantía. No se transferirán al prestador hasta que la sesión sea completada.
+                            </Text>
+                        </View>
+                    </>
+                )}
             </ScrollView>
 
-            <View style={styles.bottomBar}>
-                <View style={styles.bottomCreditInfo}>
-                    <Text style={styles.bottomCreditLabel}>
-                        {app?.actingUser ? 'Saldo usuario:' : 'Tu saldo actual:'}
-                    </Text>
-                    <Text style={styles.bottomCreditValue}>{effectiveCredits} h</Text>
-                </View>
+            {!isOwnService ? (
+                <View style={styles.bottomBar}>
+                    <View style={styles.bottomCreditInfo}>
+                        <Text style={styles.bottomCreditLabel}>
+                            {app?.actingUser ? 'Saldo usuario:' : 'Tu saldo actual:'}
+                        </Text>
+                        <Text
+                            style={[
+                                styles.bottomCreditValue,
+                                !hasEnoughCredits && { color: '#DC2626' },
+                            ]}
+                        >
+                            {effectiveCredits} h
+                        </Text>
+                    </View>
 
-                <TouchableOpacity
-                    style={styles.requestButton}
-                    activeOpacity={0.85}
-                    onPress={handleRequestService}
-                >
-                    <Text style={styles.requestButtonText}>Solicitar Servicio</Text>
-                </TouchableOpacity>
-            </View>
+                    <TouchableOpacity
+                        style={[
+                            styles.requestButton,
+                            (!isServiceActive || !hasEnoughCredits || isSubmitting) && {
+                                backgroundColor: '#94A3B8',
+                            },
+                        ]}
+                        activeOpacity={0.85}
+                        onPress={handleRequestService}
+                        disabled={isSubmitting || !isServiceActive}
+                    >
+                        <Text style={styles.requestButtonText}>
+                            {isSubmitting ? 'Enviando...' : 'Solicitar Servicio'}
+                        </Text>
+                    </TouchableOpacity>
+                </View>
+            ) : null}
         </SafeAreaView>
     );
 };
@@ -558,6 +655,61 @@ const styles = StyleSheet.create({
         color: '#FFFFFF',
         fontSize: 14,
         fontWeight: '700',
+    },
+    ownerCard: {
+        backgroundColor: '#EFF6FF',
+        borderWidth: 1,
+        borderColor: '#BFDBFE',
+        borderRadius: 16,
+        padding: 16,
+        gap: 8,
+        marginBottom: 14,
+    },
+    ownerTitle: {
+        fontSize: 14,
+        fontWeight: '800',
+        color: '#1E3A8A',
+    },
+    ownerSub: {
+        fontSize: 12,
+        color: '#1D4ED8',
+        lineHeight: 17,
+    },
+    ownerActionBtn: {
+        borderRadius: 12,
+        paddingVertical: 11,
+        alignItems: 'center',
+        marginTop: 4,
+    },
+    ownerPauseBtn: {
+        backgroundColor: '#F59E0B',
+    },
+    ownerResumeBtn: {
+        backgroundColor: '#10B981',
+    },
+    ownerActionText: {
+        color: '#FFFFFF',
+        fontSize: 13,
+        fontWeight: '700',
+    },
+    ownerInactiveText: {
+        fontSize: 12,
+        fontWeight: '700',
+        color: '#DC2626',
+    },
+    warningCard: {
+        backgroundColor: '#FEF2F2',
+        borderWidth: 1,
+        borderColor: '#FECACA',
+        borderRadius: 14,
+        padding: 12,
+        marginBottom: 12,
+    },
+    warningCardText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#B91C1C',
+        textAlign: 'center',
     },
 });
 

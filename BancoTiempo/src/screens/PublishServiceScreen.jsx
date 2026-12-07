@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
     View,
     Text,
@@ -12,7 +12,7 @@ import {
     Platform,
 } from 'react-native';
 import { Lucide } from '@react-native-vector-icons/lucide';
-import { colors } from '../styles/theme.js';
+import { colors } from '../../components/theme.js';
 import { useApp } from '../../components/AppContext.jsx';
 
 const DURATION_OPTIONS = [
@@ -38,11 +38,20 @@ export const PublishServiceScreen = ({
     const [availability, setAvailability] = useState('');
     const [errorMsg, setErrorMsg] = useState('');
     const [successMsg, setSuccessMsg] = useState('');
+    const [createdServiceId, setCreatedServiceId] = useState(null);
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
-    // RF-21 / Regla R1: Equivalencia automática 1 hora = 1 crédito
+    useEffect(() => {
+        if (activeCategories.length > 0 && !activeCategories.some((c) => c.name === category)) {
+            setCategory(activeCategories[0].name);
+        }
+    }, [activeCategories, category]);
+
+    // Regla R1: Equivalencia automática 1 hora = 1 crédito
     const calculatedCredits = selectedDuration.hours;
 
-    const handlePublish = () => {
+    const handlePublish = async () => {
+        if (isSubmitting) return;
         if (!title.trim() || !category || !description.trim() || !availability.trim()) {
             const err = 'Todos los campos son obligatorios para publicar un servicio.';
             setErrorMsg(err);
@@ -60,21 +69,41 @@ export const PublishServiceScreen = ({
             availability: availability.trim(),
         };
 
-        let created = payload;
-        if (app?.addService) {
-            created = app.addService(payload);
-        }
-        if (onAddService) {
-            onAddService(created);
-        }
+        setIsSubmitting(true);
+        try {
+            let created = payload;
+            if (app?.addService) {
+                const res = await app.addService(payload);
+                if (!res.ok) {
+                    setErrorMsg(res.error);
+                    setSuccessMsg('');
+                    if (Platform.OS !== 'web') Alert.alert('Error', res.error);
+                    return;
+                }
+                created = res.service;
+                setCreatedServiceId(created?.id || null);
+            }
+            if (onAddService) {
+                onAddService(created);
+            }
 
-        setErrorMsg('');
-        setSuccessMsg(
-            `¡Servicio publicado! Equivalencia asignada: ${calculatedCredits} crédito${calculatedCredits !== 1 ? 's' : ''}.`
-        );
-        setTitle('');
-        setDescription('');
-        setAvailability('');
+            setErrorMsg('');
+            setSuccessMsg(
+                `¡Servicio publicado! Equivalencia asignada: ${calculatedCredits} crédito${calculatedCredits !== 1 ? 's' : ''}.`
+            );
+            setTitle('');
+            setDescription('');
+            setAvailability('');
+        } catch (error) {
+            const message =
+                error instanceof Error ? error.message : 'No se pudo publicar el servicio.';
+            console.error('Error al publicar el servicio:', error);
+            setErrorMsg(message);
+            setSuccessMsg('');
+            if (Platform.OS !== 'web') Alert.alert('Error', message);
+        } finally {
+            setIsSubmitting(false);
+        }
     };
 
     return (
@@ -90,11 +119,26 @@ export const PublishServiceScreen = ({
                 {successMsg ? (
                     <View>
                         <Text style={styles.successBanner}>{successMsg}</Text>
-                        {onNavigate ? (
-                            <TouchableOpacity style={styles.exploreLinkBtn} onPress={() => onNavigate('explore')}>
-                                <Text style={styles.exploreLinkText}>Ver en Explorar →</Text>
-                            </TouchableOpacity>
-                        ) : null}
+                        <View style={styles.postPublishActions}>
+                            {createdServiceId && onNavigate ? (
+                                <TouchableOpacity
+                                    style={styles.exploreLinkBtn}
+                                    onPress={() => {
+                                        if (app?.setSelectedServiceId) {
+                                            app.setSelectedServiceId(createdServiceId);
+                                        }
+                                        onNavigate('serviceDetail');
+                                    }}
+                                >
+                                    <Text style={styles.exploreLinkText}>Ver mi servicio →</Text>
+                                </TouchableOpacity>
+                            ) : null}
+                            {onNavigate ? (
+                                <TouchableOpacity style={styles.exploreLinkBtn} onPress={() => onNavigate('explore')}>
+                                    <Text style={styles.exploreLinkText}>Ir a Explorar →</Text>
+                                </TouchableOpacity>
+                            ) : null}
+                        </View>
                     </View>
                 ) : null}
 
@@ -328,6 +372,11 @@ const styles = StyleSheet.create({
     exploreLinkBtn: {
         alignItems: 'center',
         marginBottom: 14,
+    },
+    postPublishActions: {
+        flexDirection: 'row',
+        justifyContent: 'center',
+        gap: 18,
     },
     exploreLinkText: {
         color: colors.primary,

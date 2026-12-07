@@ -17,13 +17,39 @@ export const CreditsScreen = ({
                               }) => {
     const app = useApp();
     const user = app?.currentUser;
-    const balance = credits ?? user?.credits ?? 8.5;
-    const earned = user?.earnedCredits ?? 12.5;
-    const used = user?.usedCredits ?? 4.0;
+    const balance = credits ?? user?.credits ?? 0;
+    const earned = user?.earnedCredits ?? 0;
+    const used = user?.usedCredits ?? 0;
 
     const userMovements = (app?.movements || []).filter(
-        (m) => !user || m.userId === user.id
+        (m) => user && m.userId === user.id
     );
+
+    const frozenTotal = (app?.requests || [])
+        .filter((r) => user && r.requesterId === user.id && (r.status === 'Pendiente' || r.status === 'Aceptada'))
+        .reduce((sum, r) => sum + (Number(r.frozenCredits) || 0), 0);
+
+    const chartSource =
+        userMovements.length > 0
+            ? userMovements.slice(0, 6).reverse().map((m, i) => ({
+                  key: m.id || String(i),
+                  val: Math.abs(Number(m.amount) || 0.5),
+                  label: m.date ? m.date.slice(0, 5) : `#${i + 1}`,
+                  color:
+                      m.amount > 0
+                          ? '#10B981'
+                          : m.type === 'frozen'
+                              ? '#F59E0B'
+                              : '#38BDF8',
+              }))
+            : [
+                  { key: 'bal', val: balance, label: 'Saldo', color: '#38BDF8' },
+                  { key: 'earn', val: earned, label: 'Gan.', color: '#10B981' },
+                  { key: 'used', val: used, label: 'Usad.', color: '#6366F1' },
+                  { key: 'froz', val: frozenTotal, label: 'Ret.', color: '#F59E0B' },
+              ];
+
+    const maxBarVal = Math.max(...chartSource.map((b) => b.val), 1);
 
     return (
         <SafeAreaView style={styles.container}>
@@ -38,7 +64,9 @@ export const CreditsScreen = ({
                 <View style={styles.purpleCard}>
                     <Text style={styles.purpleCardSub}>Tus créditos</Text>
                     <Text style={styles.purpleCardMain}>{balance} h</Text>
-                    <Text style={styles.purpleCardFoot}>Saldo disponible (1 hora = 1 crédito)</Text>
+                    <Text style={styles.purpleCardFoot}>
+                        Saldo disponible · {frozenTotal > 0 ? `${frozenTotal} h retenidas en garantía` : '1 hora = 1 crédito'}
+                    </Text>
                 </View>
 
                 <View style={styles.statsRow}>
@@ -60,15 +88,24 @@ export const CreditsScreen = ({
                 </View>
 
                 <View style={styles.chartCard}>
-                    <Text style={styles.chartTitle}>Actividad de créditos</Text>
+                    <Text style={styles.chartTitle}>Actividad de créditos (movimientos reales)</Text>
                     <View style={styles.darkChartContainer}>
-                        <View style={styles.barItem}><View style={[styles.barFill, { height: 40 }]} /><Text style={styles.barLabel}>Lun</Text></View>
-                        <View style={styles.barItem}><View style={[styles.barFill, { height: 75 }]} /><Text style={styles.barLabel}>Mar</Text></View>
-                        <View style={styles.barItem}><View style={[styles.barFill, { height: 50 }]} /><Text style={styles.barLabel}>Mie</Text></View>
-                        <View style={styles.barItem}><View style={[styles.barFill, { height: 85 }]} /><Text style={styles.barLabel}>Jue</Text></View>
-                        <View style={styles.barItem}><View style={[styles.barFill, { height: 60 }]} /><Text style={styles.barLabel}>Vie</Text></View>
-                        <View style={styles.barItem}><View style={[styles.barFill, { height: 95 }]} /><Text style={styles.barLabel}>Sab</Text></View>
-                        <View style={styles.barItem}><View style={[styles.barFill, { height: 30 }]} /><Text style={styles.barLabel}>Dom</Text></View>
+                        {chartSource.map((bar) => {
+                            const heightPx = Math.max(12, Math.round((bar.val / maxBarVal) * 86));
+                            return (
+                                <View key={bar.key} style={styles.barItem}>
+                                    <View
+                                        style={[
+                                            styles.barFill,
+                                            { height: heightPx, backgroundColor: bar.color },
+                                        ]}
+                                    />
+                                    <Text style={styles.barLabel} numberOfLines={1}>
+                                        {bar.label}
+                                    </Text>
+                                </View>
+                            );
+                        })}
                     </View>
                 </View>
 

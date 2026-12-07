@@ -12,7 +12,7 @@ import {
     Alert,
 } from 'react-native';
 import { Lucide } from '@react-native-vector-icons/lucide';
-import { colors } from '../styles/theme.js';
+import { colors } from '../../components/theme.js';
 import { useApp } from '../../components/AppContext.jsx';
 
 export const LoginScreen = ({ onNavigate, onBack }) => {
@@ -29,7 +29,7 @@ export const LoginScreen = ({ onNavigate, onBack }) => {
         setErrorMsg('');
     };
 
-    const handleStart = () => {
+    const handleStart = async () => {
         if (!email || !email.includes('@')) {
             const err = 'Por favor ingresa un correo electrónico válido con @.';
             setErrorMsg(err);
@@ -50,21 +50,20 @@ export const LoginScreen = ({ onNavigate, onBack }) => {
             return;
         }
 
+        let targetScreen = 'home';
         if (app?.login) {
-            const res = app.login(email, password);
+            const res = await app.login(email, password);
             if (!res.ok) {
                 setErrorMsg(res.error);
                 if (Platform.OS !== 'web') Alert.alert('Acceso Denegado', res.error);
                 return;
             }
+            targetScreen = res.user?.isAdmin ? 'adminDashboard' : 'home';
         }
 
         setErrorMsg('');
-        if (Platform.OS !== 'web') {
-            Alert.alert('¡Bienvenido!', 'Credenciales verificadas exitosamente.');
-        }
         if (onNavigate) {
-            onNavigate('home');
+            onNavigate(targetScreen);
         }
     };
 

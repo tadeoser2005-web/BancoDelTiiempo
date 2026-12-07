@@ -17,12 +17,34 @@ export const AdminDashboardScreen = ({ onNavigate }) => {
     const services = app?.services || [];
     const requests = app?.requests || [];
     const transactions = app?.transactions || [];
+    const categories = app?.categories || [];
 
     const activeUsersCount = users.filter((u) => u.isActive).length;
     const activeServicesCount = services.filter((s) => s.status === 'Activo').length;
     const totalCredits = users.reduce((sum, u) => sum + (Number(u.credits) || 0), 0).toFixed(1);
     const completedTxCount = transactions.filter((t) => t.status === 'Completado').length;
     const pendingReqCount = requests.filter((r) => r.status === 'Pendiente').length;
+
+    const categoryBars = categories.slice(0, 7).map((cat) => {
+        const catServices = services.filter(
+            (s) => (s.category || '').toLowerCase() === (cat.name || '').toLowerCase()
+        );
+        const catServiceIds = new Set(catServices.map((s) => s.id));
+        const matchingRequests = requests.filter((r) => catServiceIds.has(r.serviceId)).length;
+        const serviceCount = catServices.length;
+        const demand = Math.max(
+            matchingRequests,
+            catServices.reduce((sum, s) => sum + (Number(s.solicitudesCount) || 0), 0),
+            serviceCount
+        );
+        return {
+            id: cat.id,
+            shortLabel: (cat.name || '').slice(0, 4),
+            value: demand,
+            color: cat.colorHex || '#38BDF8',
+        };
+    });
+    const maxDemand = Math.max(...categoryBars.map((b) => b.value), 1);
 
     return (
         <SafeAreaView style={styles.container}>
@@ -42,18 +64,34 @@ export const AdminDashboardScreen = ({ onNavigate }) => {
 
                     <View style={styles.darkChartCard}>
                         <View style={styles.chartAxisY}>
-                            <Text style={styles.chartAxisNum}>100</Text>
-                            <Text style={styles.chartAxisNum}>75</Text>
-                            <Text style={styles.chartAxisNum}>50</Text>
-                            <Text style={styles.chartAxisNum}>25</Text>
+                            <Text style={styles.chartAxisNum}>{maxDemand}</Text>
+                            <Text style={styles.chartAxisNum}>{Math.round(maxDemand * 0.75)}</Text>
+                            <Text style={styles.chartAxisNum}>{Math.round(maxDemand * 0.5)}</Text>
+                            <Text style={styles.chartAxisNum}>{Math.round(maxDemand * 0.25)}</Text>
                             <Text style={styles.chartAxisNum}>0</Text>
                         </View>
                         <View style={styles.chartBarsGroup}>
-                            {[50, 85, 45, 95, 60, 75, 40, 90, 70].map((h, idx) => (
-                                <View key={idx} style={styles.barCol}>
-                                    <View style={[styles.barRect, { height: h }]} />
-                                </View>
-                            ))}
+                            {categoryBars.length === 0 ? (
+                                <Text style={styles.chartEmptyText}>Sin categorías registradas</Text>
+                            ) : (
+                                categoryBars.map((bar) => {
+                                    const barHeight = Math.max(10, Math.round((bar.value / maxDemand) * 76));
+                                    return (
+                                        <View key={bar.id} style={styles.barCol}>
+                                            <Text style={styles.barValLabel}>{bar.value}</Text>
+                                            <View
+                                                style={[
+                                                    styles.barRect,
+                                                    { height: barHeight, backgroundColor: bar.color },
+                                                ]}
+                                            />
+                                            <Text style={styles.barCatLabel} numberOfLines={1}>
+                                                {bar.shortLabel}
+                                            </Text>
+                                        </View>
+                                    );
+                                })
+                            )}
                         </View>
                     </View>
 
@@ -177,7 +215,7 @@ const styles = StyleSheet.create({
         borderRadius: 14,
         padding: 12,
         flexDirection: 'row',
-        height: 120,
+        height: 136,
         alignItems: 'flex-end',
     },
     chartAxisY: {
@@ -199,14 +237,31 @@ const styles = StyleSheet.create({
         paddingLeft: 6,
         height: '100%',
     },
+    chartEmptyText: {
+        color: '#94A3B8',
+        fontSize: 11,
+        alignSelf: 'center',
+    },
     barCol: {
-        width: 10,
+        minWidth: 20,
         alignItems: 'center',
+        justifyContent: 'flex-end',
+        gap: 3,
+    },
+    barValLabel: {
+        color: '#94A3B8',
+        fontSize: 8,
+        fontWeight: '700',
     },
     barRect: {
-        width: '100%',
+        width: 12,
         backgroundColor: '#38BDF8',
-        borderRadius: 2,
+        borderRadius: 3,
+    },
+    barCatLabel: {
+        color: '#CBD5E1',
+        fontSize: 8,
+        fontWeight: '600',
     },
     metricSummaryCard: {
         backgroundColor: '#FFFFFF',
