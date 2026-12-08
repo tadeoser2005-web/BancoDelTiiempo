@@ -17,17 +17,10 @@ import { useApp } from '../../components/AppContext.jsx';
 
 export const LoginScreen = ({ onNavigate, onBack }) => {
     const app = useApp();
-    const [email, setEmail] = useState('max@vaictam.upq.mx');
-    const [password, setPassword] = useState('password123');
-    const [confirmPassword, setConfirmPassword] = useState('password123');
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
+    const [confirmPassword, setConfirmPassword] = useState('');
     const [errorMsg, setErrorMsg] = useState('');
-
-    const fillDemoAccount = (demoEmail) => {
-        setEmail(demoEmail);
-        setPassword('password123');
-        setConfirmPassword('password123');
-        setErrorMsg('');
-    };
 
     const handleStart = async () => {
         if (!email || !email.includes('@')) {
@@ -123,43 +116,6 @@ export const LoginScreen = ({ onNavigate, onBack }) => {
                             />
                         </View>
 
-                        {/* Quick Role Access Chips */}
-                        <View style={styles.demoRow}>
-                            <Text style={styles.demoLabel}>Acceso rápido:</Text>
-                            <TouchableOpacity
-                                style={[
-                                    styles.demoChip,
-                                    email.toLowerCase() === 'max@vaictam.upq.mx' && styles.demoChipActive,
-                                ]}
-                                onPress={() => fillDemoAccount('max@vaictam.upq.mx')}
-                            >
-                                <Text
-                                    style={[
-                                        styles.demoChipText,
-                                        email.toLowerCase() === 'max@vaictam.upq.mx' && styles.demoChipTextActive,
-                                    ]}
-                                >
-                                    Admin (Max)
-                                </Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                                style={[
-                                    styles.demoChip,
-                                    email.toLowerCase() === 'ramiro@ramirez.com' && styles.demoChipActive,
-                                ]}
-                                onPress={() => fillDemoAccount('ramiro@ramirez.com')}
-                            >
-                                <Text
-                                    style={[
-                                        styles.demoChipText,
-                                        email.toLowerCase() === 'ramiro@ramirez.com' && styles.demoChipTextActive,
-                                    ]}
-                                >
-                                    Alumno (Ramiro)
-                                </Text>
-                            </TouchableOpacity>
-                        </View>
-
                         <TouchableOpacity
                             style={styles.button}
                             activeOpacity={0.85}
@@ -239,39 +195,6 @@ const styles = StyleSheet.create({
         paddingHorizontal: 20,
         fontSize: 14,
         color: '#1E293B',
-    },
-    demoRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        flexWrap: 'wrap',
-        gap: 6,
-        marginTop: 2,
-    },
-    demoLabel: {
-        fontSize: 11,
-        color: '#64748B',
-        fontWeight: '600',
-    },
-    demoChip: {
-        backgroundColor: '#F1F5F9',
-        borderWidth: 1,
-        borderColor: '#E2E8F0',
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderRadius: 12,
-    },
-    demoChipActive: {
-        backgroundColor: '#EFF6FF',
-        borderColor: '#0084FF',
-    },
-    demoChipText: {
-        fontSize: 11,
-        color: '#475569',
-        fontWeight: '600',
-    },
-    demoChipTextActive: {
-        color: '#0084FF',
-        fontWeight: '700',
     },
     button: {
         backgroundColor: colors.primary,
